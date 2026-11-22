@@ -1,6 +1,7 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 
 app = FastAPI(title="Agent DB API")
+
 
 @app.get("/health")
 def health_check():
