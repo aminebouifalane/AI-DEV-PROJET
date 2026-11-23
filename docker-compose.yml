@@ -1,25 +1,33 @@
 ﻿services:
   db:
-    image: postgres:16
+    build:
+      context: ./db
+    image: agentdb/postgres-hypopg:16
     container_name: agent_db_postgres
     environment:
-      POSTGRES_DB: tpch
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres_dev_password
+      POSTGRES_DB: ${POSTGRES_DB:-tpch}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      READONLY_PASSWORD: ${READONLY_PASSWORD:?définir READONLY_PASSWORD dans .env}
+      TPCH_SF01_DB: ${TPCH_SF01_DB:-tpch_sf01}
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=top
+      -c pg_stat_statements.max=10000
+      -c track_io_timing=on
+    # Port exposé uniquement sur la machine locale.
     ports:
-      - "5432:5432"
-    command: postgres -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=all
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    # 64 Mo par défaut : trop peu pour les jointures parallèles sur TPC-H SF1.
+    shm_size: 1g
     volumes:
-      - pgdata:/var/lib/postgresql/data
-
-  ollama:
-    image: ollama/ollama:latest
-    container_name: agent_db_ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
+      - agentdb_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
 volumes:
-  pgdata:
-  ollama_data:
+  agentdb_pgdata:
