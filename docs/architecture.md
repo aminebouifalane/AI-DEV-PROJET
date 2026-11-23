@@ -1,24 +1,12 @@
-# Schéma d'architecture - Agent de gestion de base de données
+# Architecture
 
-```mermaid
-flowchart LR
-    U[Utilisateur] --> UI[Interface Streamlit]
-    UI -->|requête HTTP| API[API FastAPI]
+L'architecture du projet est décrite dans la **maquette globale (livrable 3)** : [`docs/semaine1/3-maquette.md`](semaine1/3-maquette.md).
 
-    subgraph AGENT[Agent LangGraph]
-        ORCH[Orchestrateur] -->|API Ollama| LLM[Qwen2.5-Coder 7B]
-        ORCH --> T1[get_slow_queries]
-        ORCH --> T2[get_schema]
-        ORCH --> T3[run_explain]
-        ORCH --> T4[test_hypothetical_index]
-        ORCH --> T5[run_readonly_query]
-    end
+On y trouve :
 
-    API --> ORCH
-    T1 -->|pg_stat_statements| DB[(PostgreSQL 16 - TPC-H)]
-    T2 -->|information_schema| DB
-    T3 -->|EXPLAIN ANALYZE| DB
-    T4 -->|HypoPG| DB
-    T5 -->|lecture seule| DB
-    ORCH -->|diagnostic, index, SQL| API
-    API -->|JSON| UI
+- le schéma d'architecture en deux vues (exécution de l'agent, pipeline d'entraînement) ;
+- la légende, avec la correspondance entre chaque nœud et les composants du [livrable 1, tableau 1.5](semaine1/1-descriptif.md#15-services-et-composants-techniques) ;
+- le parcours d'une requête et le graphe d'états de l'agent ;
+- les maquettes des écrans E1, E2 et E3.
+
+> L'ancienne version de ce fichier (agent piloté par le LLM Qwen2.5-Coder via Ollama, outil `run_readonly_query`) est abandonnée depuis la version 2 du dossier de lancement : le projet n'utilise aucun modèle de langage. Elle reste consultable dans l'historique Git.
