@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>E2 – Diagnostic et recommandation</title>
+<link rel="stylesheet" href="maquette.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1>Agent BD</h1>
+    <nav class="nav">
+      <a class="active">Requêtes lentes</a>
+      <a>Estimation</a>
+      <a>Modèles</a>
+    </nav>
+    <div class="base">Base analysée<div class="select">tpch (SF1) ▾</div></div>
+  </aside>
+
+  <main class="main">
+    <div class="banner">Maquette – valeurs illustratives</div>
+    <h2>E2 – Diagnostic : requête n° 1 (q18)</h2>
+    <div class="muted" style="margin:-8px 0 14px">← Retour au tableau · queryid 4 217 903 381 · exemplaire tiré de <code>queries.jsonl</code> · exécution mesurée : 18,4 s</div>
+
+    <div class="cols">
+      <div class="col">
+        <h3 style="margin-top:0">Requête analysée</h3>
+        <div class="sql mono">select c_name, c_custkey, o_orderkey, o_orderdate,
+       o_totalprice, sum(l_quantity)
+from customer, orders, lineitem
+where o_orderkey in (select l_orderkey from lineitem
+                     group by l_orderkey
+                     having sum(l_quantity) &gt; 300)
+  and c_custkey = o_custkey and o_orderkey = l_orderkey
+group by c_name, c_custkey, o_orderkey,
+         o_orderdate, o_totalprice
+order by o_totalprice desc, o_orderdate
+limit 100;</div>
+
+        <h3>Plan d'exécution (EXPLAIN ANALYZE)</h3>
+        <div class="box tree mono">
+          <div>Limit · 100 lignes · 18 412 ms</div>
+          <div>&nbsp;&nbsp;└ Sort · top-N heapsort</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└ GroupAggregate · 57 lignes</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└ Hash Join (o_orderkey = l_orderkey)</div>
+          <div class="hot">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├ Seq Scan lineitem · 6,0 M lignes · 64 % du coût</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└ Hash Join (c_custkey = o_custkey)</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├ Hash Semi Join → HashAggregate (lineitem)</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└ Seq Scan customer · 150 000 lignes</div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="cause">
+          <div class="title">Cause prédite : index manquant (91 %)</div>
+          <div class="muted">Modèle M1 · 2<sup>e</sup> classe : jointure inadaptée (6 %)</div>
+          <b style="display:block;margin-top:10px">Ce qui a le plus pesé pour ce plan</b>
+          <ul class="feat">
+            <li>6,0 M de lignes lues par balayage séquentiel de <code>lineitem</code></li>
+            <li>64 % du coût total concentré sur ce seul nœud</li>
+            <li>57 lignes en sortie de la jointure pour 6,0 M lues (0,001 %)</li>
+          </ul>
+        </div>
+        <h3>Explication</h3>
+        <div class="box" style="line-height:1.55">
+          La requête lit entièrement la table <code>lineitem</code> (6,0 M de lignes) pour la joindre à
+          <code>orders</code>, alors que seules 57 commandes sont retenues. Ce balayage représente 64 % du coût
+          du plan. Un index sur la colonne de jointure <code>l_orderkey</code> permettrait de ne lire que les
+          lignes des commandes retenues.
+        </div>
+      </div>
+    </div>
+
+    <h3>Index candidats (M2 puis vérification HypoPG)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Instruction proposée</th>
+          <th class="num">Gain prédit (M2)</th>
+          <th class="num">Gain vérifié (HypoPG)</th>
+          <th class="num">Coût avant</th>
+          <th class="num">Coût après</th>
+          <th>Statut</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono">CREATE INDEX ON lineitem (l_orderkey);</td>
+          <td class="num">79 %</td><td class="num"><b>85 %</b></td>
+          <td class="num">2 148 300</td><td class="num">322 245</td>
+          <td class="ok">✔ Proposé</td>
+        </tr>
+        <tr>
+          <td class="mono">CREATE INDEX ON lineitem (l_orderkey, l_quantity);</td>
+          <td class="num">72 %</td><td class="num">80 %</td>
+          <td class="num">2 148 300</td><td class="num">429 660</td>
+          <td class="ok">✔ Proposé</td>
+        </tr>
+        <tr>
+          <td class="mono">CREATE INDEX ON orders (o_totalprice);</td>
+          <td class="num">12 %</td><td class="num">4 %</td>
+          <td class="num">2 148 300</td><td class="num">2 062 368</td>
+          <td class="ko">✖ Rejeté (&lt; 20 %)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="display:flex;align-items:flex-start;gap:16px;margin-top:4px">
+      <div class="warn" style="flex:1">
+        ⚠ À appliquer par un humain, de préférence avec <code>CREATE INDEX CONCURRENTLY</code>.
+        Le gain affiché est un gain de <b>coût estimé</b> par l'optimiseur, pas un gain de temps garanti.
+        L'agent n'a créé aucun index.
+      </div>
+      <span class="btn primary" style="margin-top:14px">Copier le script</span>
+    </div>
+  </main>
+</div>
+</body>
+</html>

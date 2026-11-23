@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>E3 – Estimation avant exécution</title>
+<link rel="stylesheet" href="maquette.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1>Agent BD</h1>
+    <nav class="nav">
+      <a>Requêtes lentes</a>
+      <a class="active">Estimation</a>
+      <a>Modèles</a>
+    </nav>
+    <div class="base">Base analysée<div class="select">tpch (SF1) ▾</div></div>
+  </aside>
+
+  <main class="main">
+    <div class="banner">Maquette – valeurs illustratives</div>
+    <h2>E3 – Estimer une requête avant de l'exécuter</h2>
+
+    <h3 style="margin-top:0">Requête à estimer (une seule instruction SELECT)</h3>
+    <textarea>select o_orderkey, o_orderdate, o_totalprice, c_name, c_mktsegment
+from orders
+join customer on c_custkey = o_custkey
+where o_orderdate between date '1995-01-01' and date '1996-12-31'
+order by o_totalprice desc;</textarea>
+    <div style="margin:12px 0 4px; display:flex; gap:12px; align-items:center">
+      <span class="btn primary">Estimer</span>
+      <span class="muted">Contrôle sqlglot : instruction SELECT unique ✔</span>
+    </div>
+
+    <div class="info">
+      ℹ <b>Requête non exécutée</b> : plan obtenu par <code>EXPLAIN</code> sans <code>ANALYZE</code>.
+      Estimation valable pour la machine sur laquelle M3 a été entraîné.
+    </div>
+
+    <h3>Résultat</h3>
+    <div style="display:flex; gap:14px">
+      <div class="metric">
+        <div class="label">Temps estimé (M3)</div>
+        <div class="value">≈ 4,2 s</div>
+        <div class="muted">fourchette : 2 s à 8 s</div>
+      </div>
+      <div class="metric">
+        <div class="label">Coût total estimé</div>
+        <div class="value">412 870</div>
+        <div class="muted">lignes estimées en sortie : 2,3 M</div>
+      </div>
+      <div class="metric">
+        <div class="label">Nœud le plus coûteux</div>
+        <div class="value" style="font-size:18px; margin-top:8px">Sort · o_totalprice</div>
+        <div class="muted">71 % du coût estimé</div>
+      </div>
+    </div>
+
+    <div class="alert">
+      <b>⚠ Risque de lenteur</b> : cause probable <span class="tag c-tri">Tri sur disque</span>
+      <span class="conf">72 % (M1-est)</span>
+      <div style="margin-top:6px; line-height:1.55">
+        Le plan prévoit de trier environ 2,3 M de lignes de 60 octets (≈ 140 Mo), bien au-delà de la mémoire
+        de tri prévue (<code>work_mem</code>). Le tri risque de déborder sur disque. Limiter le résultat
+        (<code>LIMIT</code>), filtrer davantage ou trier sur une colonne indexée réduirait ce risque.
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
