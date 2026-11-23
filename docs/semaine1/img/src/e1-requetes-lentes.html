@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>E1 – Requêtes lentes</title>
+<link rel="stylesheet" href="maquette.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1>Agent BD</h1>
+    <nav class="nav">
+      <a class="active">Requêtes lentes</a>
+      <a>Estimation</a>
+      <a>Modèles</a>
+    </nav>
+    <div class="base">Base analysée<div class="select">tpch (SF1) ▾</div></div>
+  </aside>
+
+  <main class="main">
+    <div class="banner">Maquette – valeurs illustratives</div>
+    <h2>E1 – Requêtes les plus coûteuses</h2>
+
+    <div class="status">
+      <div>● <b>Connecté à tpch</b> – lecture seule (<code>readonly_user</code>) · source : <code>pg_stat_statements</code> · rafraîchi à 10:42</div>
+      <span class="btn">⟳ Rafraîchir</span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Rang</th>
+          <th>Requête (début)</th>
+          <th class="num">Appels</th>
+          <th class="num">Temps moyen (ms)</th>
+          <th class="num">Temps total (s)</th>
+          <th>Part du temps total ▼</th>
+          <th>Cause prédite (M1)</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td class="mono">select c_name, c_custkey, o_orderkey, o_ord…</td>
+          <td class="num">12</td><td class="num">18 420</td><td class="num">221,0</td>
+          <td class="nowrap"><span class="bar"><span style="width:38%"></span></span> 38 %</td>
+          <td class="nowrap"><span class="tag c-index">Index manquant</span><span class="conf">91 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td class="mono">select nation, o_year, sum(amount) as sum_…</td>
+          <td class="num">12</td><td class="num">8 350</td><td class="num">100,2</td>
+          <td class="nowrap"><span class="bar"><span style="width:17%"></span></span> 17 %</td>
+          <td class="nowrap"><span class="tag c-jointure">Jointure inadaptée</span><span class="conf">74 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td class="mono">select s_name, count(*) as numwait from s…</td>
+          <td class="num">12</td><td class="num">5 810</td><td class="num">69,7</td>
+          <td class="nowrap"><span class="bar"><span style="width:12%"></span></span> 12 %</td>
+          <td class="nowrap"><span class="tag c-estim">Mauvaise estimation</span><span class="conf">68 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td class="mono">select l_orderkey, sum(l_extendedprice * (…</td>
+          <td class="num">24</td><td class="num">2 180</td><td class="num">52,3</td>
+          <td class="nowrap"><span class="bar"><span style="width:9%"></span></span> 9 %</td>
+          <td class="nowrap"><span class="tag c-tri">Tri sur disque</span><span class="conf">81 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td class="mono">select o_orderkey, o_totalprice from order…</td>
+          <td class="num">300</td><td class="num">116</td><td class="num">34,8</td>
+          <td class="nowrap"><span class="bar"><span style="width:6%"></span></span> 6 %</td>
+          <td class="nowrap"><span class="tag c-estim">Mauvaise estimation</span><span class="conf">77 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td class="mono">select c_custkey, c_acctbal from customer…</td>
+          <td class="num">450</td><td class="num">52</td><td class="num">23,4</td>
+          <td class="nowrap"><span class="bar"><span style="width:4%"></span></span> 4 %</td>
+          <td class="nowrap"><span class="tag c-fonction">Fonction sur colonne</span><span class="conf">88 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>7</td>
+          <td class="mono">select l_returnflag, l_linestatus, sum(l_q…</td>
+          <td class="num">12</td><td class="num">1 640</td><td class="num">19,7</td>
+          <td class="nowrap"><span class="bar"><span style="width:3%"></span></span> 3 %</td>
+          <td class="nowrap"><span class="tag c-saine">Requête saine</span><span class="conf">95 %</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td class="mono">select p_brand, p_type, p_size, count(dist…</td>
+          <td class="num">12</td><td class="num">1 210</td><td class="num">14,5</td>
+          <td class="nowrap"><span class="bar"><span style="width:2.5%"></span></span> 2 %</td>
+          <td class="nowrap"><span class="tag c-index">Index manquant</span><span class="conf">63 %</span> <span class="muted">estimée</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>9</td>
+          <td class="mono">select sum(l_extendedprice) / 7.0 as avg_y…</td>
+          <td class="num">12</td><td class="num">980</td><td class="num">11,8</td>
+          <td class="nowrap"><span class="bar"><span style="width:2%"></span></span> 2 %</td>
+          <td><span class="muted">analyse…</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+        <tr>
+          <td>10</td>
+          <td class="mono">select o_orderpriority, count(*) as order_…</td>
+          <td class="num">12</td><td class="num">760</td><td class="num">9,1</td>
+          <td class="nowrap"><span class="bar"><span style="width:1.5%"></span></span> 1 %</td>
+          <td><span class="muted">analyse…</span></td>
+          <td><span class="btn primary">Analyser</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="muted" style="margin-top:14px">
+      Clic sur un en-tête pour trier. « estimée » : pas d'exemplaire exécutable, cause donnée par M1-est sur le plan
+      <code>EXPLAIN (GENERIC_PLAN)</code>. « analyse… » : calcul en cours, résultat gardé en cache par l'API.
+    </p>
+  </main>
+</div>
+</body>
+</html>
