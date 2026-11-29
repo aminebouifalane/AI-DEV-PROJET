@@ -8,3 +8,5 @@ __pycache__/
 *.tbl
 *.dat
 data/raw/
+data/d1/
+data/d2/
