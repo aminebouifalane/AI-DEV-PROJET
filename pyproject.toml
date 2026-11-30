@@ -3,6 +3,7 @@ pythonpath = ["."]
 testpaths = ["tests"]
 markers = [
     "db: tests qui exigent la base PostgreSQL du docker-compose",
+    "tpch: tests qui exigent les bases TPC-H chargées (scripts/load_tpch.py)",
 ]
 
 [tool.ruff]
