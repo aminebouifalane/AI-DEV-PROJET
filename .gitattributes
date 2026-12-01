@@ -5,3 +5,5 @@
 *.yml  text eol=lf
 *.toml text eol=lf
 Dockerfile text eol=lf
+*.csv    text eol=lf
+*.sha256 text eol=lf

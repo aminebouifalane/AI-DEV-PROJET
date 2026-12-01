@@ -1,3 +1,0 @@
-﻿queryid,query,calls,total_exec_time,mean_exec_time
-1839201,"SELECT l_orderkey, sum(l_extendedprice) FROM lineitem GROUP BY l_orderkey",150,45000.5,300.0
-9281023,"SELECT c_name, c_acctbal FROM customer WHERE c_acctbal > 1000",80,12000.1,150.0
