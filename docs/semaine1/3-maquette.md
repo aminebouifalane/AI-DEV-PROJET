@@ -206,7 +206,9 @@ Pas d'image dédiée : tableau des métriques lues dans `results/m*_metrics.json
 
 ## 3.4 Parcours utilisateur
 
-**Parcours principal (F1 puis F2).** E1 : la requête Q18 est en tête avec 38 % du temps total, cause prédite « index manquant » (91 %) → clic « Analyser » → E2 : balayage séquentiel de `lineitem` en rouge dans le plan ; M2 classe `lineitem (l_orderkey)` en premier ; gain vérifié par HypoPG 85 % → clic « Copier le script » → retour à E1 par le menu.
+**Parcours principal (F1 puis F2).** E1 : la requête Q18 est en tête avec 38 % du temps total, cause prédite « index manquant » (91 %) → clic « Analyser » → E2 : balayage séquentiel de `lineitem` en rouge dans le plan ; la clé primaire `(l_orderkey, l_linenumber)` indexe déjà `l_orderkey`, mais pas `l_quantity` que la sous-requête additionne ; M2 classe `lineitem (l_orderkey, l_quantity)` en premier ; gain vérifié par HypoPG 43,9 % (coût estimé 672 564 → 377 519) → clic « Copier le script » → retour à E1 par le menu.
+
+> Les gains vérifiés par HypoPG et les coûts de l'écran E2 sont **mesurés** sur notre base SF 1 (1er décembre 2026) ; les autres valeurs restent illustratives. Un index sur `l_orderkey` seul ne ferait que doubler la tête de la clé primaire (gain mesuré limité à 24 %) : il n'est pas retenu comme exemple. Les cas d'école de l'index manquant sont Q17 et Q20 (gain HypoPG de 90 % à 100 % avec `lineitem (l_partkey)` ou `lineitem (l_partkey, l_suppkey)`) ; elles dépassent 180 s à SF 1 et serviront au jeu de test de l'agent (T14).
 
 **Parcours secondaire (F3).** Menu → « Estimation » (E3) → collage d'une nouvelle requête → « Estimer » → temps estimé, fourchette et alerte de risque affichés, sans exécution.
 
