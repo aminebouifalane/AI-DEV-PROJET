@@ -131,6 +131,8 @@ def print_report(top: list[dict], results: list[dict], dbname: str) -> None:
 
 
 def main() -> int:
+    # Sortie redirigée sous Windows : forcer UTF-8 (sinon cp1252 refuse « → »).
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--top", type=int, default=5, help="nombre de requêtes du classement")
     parser.add_argument("--analyze", type=int, default=3, help="nombre de requêtes analysées")
