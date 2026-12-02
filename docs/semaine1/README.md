@@ -29,6 +29,9 @@ Chaque livrable a un rédacteur et un relecteur distincts. Trois pull requests d
 
 ```bash
 cp .env.example .env
+python -m venv .venv
+source .venv/Scripts/activate   # Git Bash sous Windows
+pip install -r requirements.txt
 docker compose up -d --build db
 bash scripts/generate_tpch.sh
 python scripts/load_tpch.py
@@ -41,9 +44,9 @@ Avant d'éteindre le poste : `docker compose stop` (un arrêt brutal efface les 
 
 ## Checklist de remise
 
-- [ ] `docs/semaine1/README.md` avec la répartition rédacteurs et relecteurs
-- [ ] Les quatre livrables fusionnés sur `main`, chacun par une pull request approuvée par son relecteur
-- [ ] Échantillon de données dans `data/sample/`
-- [ ] Schéma et écrans visibles sur GitHub
-- [ ] Issues GitHub créées pour les tâches du pipeline (18 issues, T1 à T18)
+- [x] `docs/semaine1/README.md` avec la répartition rédacteurs et relecteurs
+- [x] Les quatre livrables fusionnés sur `main`, chacun par une pull request approuvée par son relecteur
+- [x] Échantillon de données dans `data/sample/`
+- [x] Schéma et écrans visibles sur GitHub
+- [x] Issues GitHub créées pour les tâches du pipeline (18 issues, T1 à T18)
 - [ ] Étiquette `semaine1-remis` posée et enseignant prévenu
