@@ -246,11 +246,36 @@ def plan_id(tid: str, scale: float, label: str, i: int) -> str:
     return f"{tid}_sf{'01' if scale == 0.1 else '1'}_{label}_{i:03d}"
 
 
-def run_cell(conn, template, scale, label, target, max_attempts, out, done, meta_w, log_w):
-    rng = random.Random(f"{SEED}-{template.id}-{scale}-{label}")
-    kept = sum(1 for i in range(target) if plan_id(template.id, scale, label, i) in done)
+MAX_REDRAWS = 50  # tirages successifs pour trouver une requête jamais utilisée
+
+
+class State:
+    """Plans déjà gardés : identifiants, textes SQL (unicité) et nombre par case."""
+
+    def __init__(self, rows: list[dict]):
+        self.done = {r["plan_id"] for r in rows}
+        self.used_sql = {r["sql"] for r in rows}
+        self.cells = Counter((float(r["scale"]), r["template_id"], r["label"]) for r in rows)
+
+    def per_label(self) -> Counter:
+        result = Counter()
+        for (_, _, label), n in self.cells.items():
+            result[label] += n
+        return result
+
+
+def run_cell(conn, template, scale, label, target, max_attempts, out, state, meta_w, log_w,
+             seed_suffix=""):  # fmt: skip
+    """Ajoute des plans à la case jusqu'à `target` plans gardés au total.
+
+    Aucune requête n'est utilisée deux fois dans D1 : un tirage dont le texte SQL a déjà été
+    gardé (ou déjà essayé dans cette case) est refait, jusqu'à MAX_REDRAWS fois.
+    """
+    rng = random.Random(f"{SEED}-{template.id}-{scale}-{label}{seed_suffix}")
+    kept = state.cells[(float(scale), template.id, label)]
     if kept >= target:
         return
+    tried: set[str] = set()
     with conn.transaction(force_rollback=True):
         for idx in template.indexes_for(label):
             conn.execute(f"CREATE INDEX ON {idx}")
@@ -264,10 +289,22 @@ def run_cell(conn, template, scale, label, target, max_attempts, out, done, meta
         attempt = 0
         while kept < target and attempt < max_attempts:
             attempt += 1
-            sql = template.render(label, rng, scale)
+            for _ in range(MAX_REDRAWS):
+                sql = template.render(label, rng, scale)
+                if sql not in state.used_sql and sql not in tried:
+                    break
             pid = plan_id(template.id, scale, label, kept)
             start = time.perf_counter()
             status, reason, exec_ms = "rejet", "", ""
+            if sql in state.used_sql or sql in tried:
+                log_w.writerow({
+                    "scale": scale, "template_id": template.id, "label": label,
+                    "attempt": attempt, "status": "doublon",
+                    "reason": f"aucune requête nouvelle en {MAX_REDRAWS} tirages",
+                    "exec_time_ms": "", "elapsed_s": 0.0,
+                })  # fmt: skip
+                break  # espace des constantes épuisé pour cette case
+            tried.add(sql)
             try:
                 with conn.transaction():
                     (est,) = conn.execute(f"EXPLAIN (FORMAT JSON) {sql}").fetchone()
@@ -287,6 +324,9 @@ def run_cell(conn, template, scale, label, target, max_attempts, out, done, meta
                         "plan_estime_path": est_path.relative_to(ROOT).as_posix(),
                     })  # fmt: skip
                     kept += 1
+                    state.done.add(pid)
+                    state.used_sql.add(sql)
+                    state.cells[(float(scale), template.id, label)] += 1
             except psycopg.errors.QueryCanceled:
                 status, reason = "délai", f"> {STATEMENT_TIMEOUT_S} s"
             except psycopg.Error as e:
@@ -308,6 +348,36 @@ def targets(pilot: bool, per_class: int, scales: list[float]) -> dict[str, tuple
         n = math.ceil(per_class / (cells[label] * len(scales)))
         result[label] = (n, 3 * n)
     return result
+
+
+def complement(admin_url, dbs, templates, labels, per_class, round_no, out, state, meta, log, t0):
+    """Comble le manque de chaque classe sous `per_class` avec les cases qui ont déjà produit.
+
+    Graine distincte du premier passage (sinon les mêmes requêtes seraient tirées) ; l'unicité
+    des requêtes et le contrôle des étiquettes restent les mêmes.
+    """
+    by_id = {t.id: t for t in templates}
+    counts = state.per_label()
+    for label in labels:
+        deficit = per_class - counts[label]
+        cells = sorted(
+            (scale, tid)
+            for (scale, tid, lab), n in state.cells.items()
+            if lab == label and n > 0 and tid in by_id
+        )
+        if deficit <= 0 or not cells:
+            continue
+        extra = math.ceil(deficit / len(cells))
+        print(f"== complément {round_no} : {label}, manque {deficit}, +{extra} sur "
+              f"{len(cells)} cases ({time.perf_counter() - t0:.0f} s)", flush=True)  # fmt: skip
+        for scale, tid in cells:
+            scale = 0.1 if scale == 0.1 else 1
+            target = state.cells[(float(scale), tid, label)] + extra
+            with connect(admin_url, dbs[scale]) as conn:
+                run_cell(conn, by_id[tid], scale, label, target, 3 * extra, out, state,
+                         meta[1], log[1], seed_suffix=f"-complement{round_no}")  # fmt: skip
+            meta[0].flush()
+            log[0].flush()
 
 
 def _open_csv(path: Path, fields: list[str]):
@@ -346,10 +416,11 @@ def main() -> int:
     (out / "plans").mkdir(parents=True, exist_ok=True)
     (out / "plans_est").mkdir(parents=True, exist_ok=True)
     meta_path = out / "plans_meta.csv"
-    done = set()
+    rows = []
     if meta_path.exists():
         with meta_path.open(encoding="utf-8", newline="") as f:
-            done = {row["plan_id"] for row in csv.DictReader(f)}
+            rows = list(csv.DictReader(f))
+    state = State(rows)
     goal = targets(args.pilot, args.per_class, scales)
 
     before = snapshot(admin_url, dbs)
@@ -364,12 +435,16 @@ def main() -> int:
                         continue
                     with connect(admin_url, dbs[scale]) as conn:
                         n, max_attempts = goal[label]
-                        run_cell(conn, template, scale, label, n, max_attempts, out, done,
+                        run_cell(conn, template, scale, label, n, max_attempts, out, state,
                                  meta_w, log_w)  # fmt: skip
                     meta_f.flush()
                     log_f.flush()
                 print(f"  sf {scale} {template.id} : {time.perf_counter() - t0:7.0f} s",
                       flush=True)  # fmt: skip
+        if not args.pilot:
+            for round_no in (1, 2):
+                complement(admin_url, dbs, templates, labels, args.per_class, round_no, out,
+                           state, (meta_f, meta_w), (log_f, log_w), t0)  # fmt: skip
     finally:
         meta_f.close()
         log_f.close()

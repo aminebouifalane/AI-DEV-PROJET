@@ -114,3 +114,26 @@ def test_controle_mauvaise_estimation():
     assert not check_label(S, _plan({**SEQ, "Plan Rows": 7500, "Actual Rows": 30}), T01)[0]
     # petits nombres : un écart de 1 à 20 lignes n'est pas retenu
     assert not check_label(ME, _plan({**SEQ, "Plan Rows": 1, "Actual Rows": 20}), T01)[0]
+
+
+def test_etat_des_plans_gardes():
+    from scripts.generate_d1 import State
+
+    rows = [
+        {"plan_id": "t01_sf01_saine_000", "sql": "select 1", "scale": "0.1",
+         "template_id": "t01", "label": S},
+        {"plan_id": "t01_sf1_saine_000", "sql": "select 2", "scale": "1",
+         "template_id": "t01", "label": S},
+    ]  # fmt: skip
+    state = State(rows)
+    assert state.used_sql == {"select 1", "select 2"}
+    assert state.cells[(0.1, "t01", S)] == 1 and state.per_label()[S] == 2
+
+
+@pytest.mark.parametrize("tid", ["t08", "t21"])
+def test_assez_de_requetes_distinctes(tid):
+    """Unicité des requêtes dans D1 : les petits gabarits doivent offrir assez de tirages."""
+    template = BY_ID[tid]
+    rng = random.Random(0)
+    distinct = {template.render(S, rng, 1) for _ in range(400)}
+    assert len(distinct) >= 200

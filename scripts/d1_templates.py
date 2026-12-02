@@ -264,7 +264,7 @@ TEMPLATES: list[Template] = [
         im_drop=("orders (o_orderdate)",),
         im_target="orders",
         fc_sql="select o_orderpriority, count(*) as n from orders where o_orderstatus = '{st}' "
-        "and date_trunc('month', o_orderdate) = date '{d}' "
+        "and date_trunc('month', o_orderdate) = date '{m}' "
         "group by o_orderpriority order by o_orderpriority",
         fc_target="orders",
     ),
@@ -481,7 +481,7 @@ TEMPLATES: list[Template] = [
         "and o.o_orderdate >= date '{d}' and o.o_orderdate < date '{d}' + interval '3 month' "
         "and l.l_returnflag = 'R' and c.c_nationkey = n.n_nationkey "
         "group by c.c_custkey, c.c_name, c.c_acctbal, n.n_name order by revenu desc",
-        lambda r, s, lab: {"d": _month(r, "1993-01-01", "1994-12-01")},
+        lambda r, s, lab: {"d": _date(r, "1993-01-01", "1994-12-31")},
         ("orders (o_orderdate)",),
         frozenset({S, TD, ME}),
         me_columns=(("lineitem", "l_returnflag"),),
@@ -650,7 +650,8 @@ def _t08_params(r: random.Random, label: str) -> dict:
     consistent = early if st == "F" else late
     contrary = late if st == "F" else early
     lo, hi = contrary if label == ME else consistent
-    return {"st": st, "d": _month(r, lo, hi)}
+    d = _date(r, lo, hi)
+    return {"st": st, "d": d, "m": d[:8] + "01"}
 
 
 BY_ID = {t.id: t for t in TEMPLATES}
