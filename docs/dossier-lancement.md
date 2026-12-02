@@ -7,7 +7,6 @@
 > - le [livrable 3](semaine1/3-maquette.md) corrige l'exemple du parcours 3.4 : l'index `lineitem(l_orderkey)` double la clé primaire (gain HypoPG mesuré 24 %, et non 85 %) ; l'exemple retenu est `lineitem (l_orderkey, l_quantity)` (43,9 %) ;
 > - le [livrable 4](semaine1/4-pipeline.md) donne l'état réel des tâches, les numéros d'issues, le critère de T10 revu et les leçons de la semaine 1.
 
-
 Version 2 · 22 novembre 2026 · Binôme : Amine Bouifalane, Wissal Faquih
 
 > **Changement par rapport à la version 1 :** le projet n'utilise plus de modèle de langage pré-entraîné (Qwen / Ollama). Toutes les décisions de l'agent reposent sur **trois modèles de machine learning que nous entraînons nous-mêmes** sur des données que nous générons. La génération de SQL à partir du langage naturel (qui exigeait un LLM) est retirée et remplacée par la prédiction du temps d'exécution.
