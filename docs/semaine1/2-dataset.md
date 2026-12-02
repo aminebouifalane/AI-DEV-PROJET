@@ -60,8 +60,8 @@ Ces volumes sont vérifiés à chaque chargement par `load_tpch.py` (échec au m
 
 Mesures sur notre poste :
 
-- SF 0,1 : 24 requêtes sur 24 terminées. Q17 (26,5 s) et Q20 (47,8 s) sont de loin les plus lentes, toutes les autres prennent moins d'une seconde.
-- SF 1 : 22 requêtes sur 24 terminées ; Q17 et Q20 dépassent 180 s. La plus lente des requêtes terminées est Q1, environ 12 s.
+- SF 0,1 : 24 requêtes sur 24 terminées. Q20 (34,2 s) et Q17 (26,4 s) sont de loin les plus lentes.
+- SF 1 : 22 requêtes sur 24 terminées ; Q17 et Q20 dépassent 180 s. La plus lente des requêtes terminées est Q18 (8,0 s), devant Q1 (5,5 s) et Q3 (5,2 s).
 - Q17 et Q20 contiennent des sous-requêtes corrélées sur `lineitem` filtrées par `l_partkey`, colonne sans index : ce sont des cas réels de la classe « index manquant ».
 
 ### Données d'entraînement (semaine 2)
@@ -95,7 +95,7 @@ Mesures sur notre poste :
 - **Valeurs manquantes et doublons** : aucun. Les 61 colonnes sont `NOT NULL`, les clés primaires garantissent l'unicité, et les tests vérifient l'absence de valeur vide dans l'échantillon.
 - **Volumes** : conformes à l'octet près à la spécification ; deux générations successives donnent des fichiers identiques (mêmes empreintes SHA-256).
 - **Distribution uniforme** : TPC-H répartit les valeurs uniformément, alors que les bases réelles ont des valeurs très fréquentes qui piègent l'optimiseur. Nous ajoutons donc `orders_skew`, où 30 % des commandes appartiennent à 1 % des clients. Mesuré : **30,5 %** (SF 0,1) et **30,7 %** (SF 1). À SF 1, ces 1 500 clients très actifs ne tiennent pas dans les 100 valeurs fréquentes (MCV) que garde PostgreSQL : l'optimiseur sous-estime le nombre de lignes, ce qui donne des cas réels de « mauvaise estimation ».
-- **Index implicites des clés primaires** : `lineitem(l_orderkey, …)` et `partsupp(ps_partkey, …)` rendent déjà indexées `l_orderkey` et `ps_partkey` en tête d'index. Un index candidat sur ces seules colonnes n'apporte rien ; D2 et le jeu de test de l'agent en tiennent compte.
+- **Index implicites des clés primaires** : `lineitem(l_orderkey, …)` et `partsupp(ps_partkey, …)` rendent déjà indexées `l_orderkey` et `ps_partkey` en tête d'index. Un index sur ces seules colonnes double la tête de la clé primaire : HypoPG ne lui attribue qu'un gain limité (24,0 % pour `lineitem (l_orderkey)` sur Q18 à SF 1, contre 43,9 % pour `lineitem (l_orderkey, l_quantity)`). D2 écarte ces doublons et le jeu de test de l'agent en tient compte.
 - **Risque de fuite de données** : les plans d'un même gabarit se ressemblent beaucoup. Le découpage entraînement / test se fait **par gabarit** (`GroupKFold`) : 6 gabarits sur 30, choisis pour couvrir les 6 classes, ne servent jamais à l'entraînement.
 - **Risque de biais** : les défauts sont introduits par nos soins, donc plus nets que dans la réalité. Les 24 cas du jeu de test (2.5), écrits hors gabarits, et les 22 requêtes TPC-H d'origine servent à vérifier que les modèles se généralisent.
 - **Classes équilibrées** par construction, environ 500 plans chacune.
