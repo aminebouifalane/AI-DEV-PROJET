@@ -63,10 +63,10 @@ limit 100;</div>
         </div>
         <h3>Explication</h3>
         <div class="box" style="line-height:1.55">
-          La requête lit entièrement la table <code>lineitem</code> (6,0 M de lignes) pour la joindre à
-          <code>orders</code>, alors que seules 57 commandes sont retenues. Ce balayage représente 64 % du coût
-          du plan. Un index sur la colonne de jointure <code>l_orderkey</code> permettrait de ne lire que les
-          lignes des commandes retenues.
+          La sous-requête regroupe les 6,0 M de lignes de <code>lineitem</code> par <code>l_orderkey</code>
+          pour calculer <code>sum(l_quantity)</code> : elle lit toute la table, soit 64 % du coût du plan.
+          La clé primaire indexe déjà <code>l_orderkey</code>, mais pas <code>l_quantity</code>. Un index
+          <code>(l_orderkey, l_quantity)</code> permettrait de faire ce regroupement en ne lisant que l'index.
         </div>
       </div>
     </div>
@@ -85,21 +85,21 @@ limit 100;</div>
       </thead>
       <tbody>
         <tr>
-          <td class="mono">CREATE INDEX ON lineitem (l_orderkey);</td>
-          <td class="num">79 %</td><td class="num"><b>85 %</b></td>
-          <td class="num">2 148 300</td><td class="num">322 245</td>
+          <td class="mono">CREATE INDEX ON lineitem (l_orderkey, l_quantity);</td>
+          <td class="num">41 %</td><td class="num"><b>43,9 %</b></td>
+          <td class="num">672 564</td><td class="num">377 519</td>
           <td class="ok">✔ Proposé</td>
         </tr>
         <tr>
-          <td class="mono">CREATE INDEX ON lineitem (l_orderkey, l_quantity);</td>
-          <td class="num">72 %</td><td class="num">80 %</td>
-          <td class="num">2 148 300</td><td class="num">429 660</td>
-          <td class="ok">✔ Proposé</td>
+          <td class="mono">CREATE INDEX ON orders (o_custkey);</td>
+          <td class="num">3 %</td><td class="num">0,0 %</td>
+          <td class="num">672 564</td><td class="num">672 564</td>
+          <td class="ko">✖ Rejeté (&lt; 20 %)</td>
         </tr>
         <tr>
           <td class="mono">CREATE INDEX ON orders (o_totalprice);</td>
-          <td class="num">12 %</td><td class="num">4 %</td>
-          <td class="num">2 148 300</td><td class="num">2 062 368</td>
+          <td class="num">2 %</td><td class="num">0,0 %</td>
+          <td class="num">672 564</td><td class="num">672 564</td>
           <td class="ko">✖ Rejeté (&lt; 20 %)</td>
         </tr>
       </tbody>
