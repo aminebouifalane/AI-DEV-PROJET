@@ -51,7 +51,12 @@ PRIMARY_KEYS = {
 
 
 def _connect(url: str, dbname: str) -> psycopg.Connection:
-    return psycopg.connect(make_conninfo(url, dbname=dbname), autocommit=True, connect_timeout=3)
+    conn = psycopg.connect(make_conninfo(url, dbname=dbname), autocommit=True, connect_timeout=3)
+    if url == DB_ADMIN_URL:
+        # Les count(*) des tests ne doivent pas entrer dans le classement de pg_stat_statements
+        # que lit l'agent (réglage réservé au super-utilisateur, donc à la connexion admin).
+        conn.execute("SET pg_stat_statements.track = 'none'")
+    return conn
 
 
 def _tables_chargees() -> bool | None:
