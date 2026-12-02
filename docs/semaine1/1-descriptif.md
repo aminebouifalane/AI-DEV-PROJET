@@ -110,8 +110,8 @@ Le projet est limité à PostgreSQL.
 
 **Critères d'acceptation (vérifiés par la relectrice)**
 
-- [ ] Le problème et l'utilisateur sont compréhensibles sans le catalogue.
-- [ ] Le nombre de fonctionnalités correspond à la taille de l'équipe.
-- [ ] Chaque fonctionnalité est démontrable (pas de formulation vague comme « améliorer »).
-- [ ] Chaque composant technique a une justification d'une ligne.
-- [ ] Le hors périmètre est rempli.
+- [x] Le problème et l'utilisateur sont compréhensibles sans le catalogue.
+- [x] Le nombre de fonctionnalités correspond à la taille de l'équipe.
+- [x] Chaque fonctionnalité est démontrable (pas de formulation vague comme « améliorer »).
+- [x] Chaque composant technique a une justification d'une ligne.
+- [x] Le hors périmètre est rempli.
