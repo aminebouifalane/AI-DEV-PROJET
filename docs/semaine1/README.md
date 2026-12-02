@@ -49,4 +49,4 @@ Avant d'éteindre le poste : `docker compose stop` (un arrêt brutal efface les 
 - [x] Échantillon de données dans `data/sample/`
 - [x] Schéma et écrans visibles sur GitHub
 - [x] Issues GitHub créées pour les tâches du pipeline (18 issues, T1 à T18)
-- [ ] Étiquette `semaine1-remis` posée et enseignant prévenu
+- [x] Étiquette `semaine1-remis` posée et enseignant prévenu
