@@ -104,6 +104,18 @@ def test_orders_skew_cle_primaire_seule(admin):
     assert rows == [(True,)]
 
 
+def test_orders_skew_conservee_si_existante(admin):
+    """Sans --recreate-skew, run_workload.py garde la table : même OID, donc mêmes queryid."""
+    from scripts.run_workload import create_orders_skew
+
+    _, conn = admin
+    oid_avant = conn.execute("SELECT 'orders_skew'::regclass::oid").fetchone()[0]
+    created, share = create_orders_skew(conn)
+    assert created is False
+    assert conn.execute("SELECT 'orders_skew'::regclass::oid").fetchone()[0] == oid_avant
+    assert 0.29 <= share <= 0.32
+
+
 def test_queryid_a_jour(admin):
     dbname, conn = admin
     for e in (e for e in _entries() if e["db"] == dbname):

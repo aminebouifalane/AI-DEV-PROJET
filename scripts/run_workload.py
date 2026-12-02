@@ -1,7 +1,8 @@
 """T3 : exécute la charge de travail TPC-H et exporte le vrai contenu de pg_stat_statements.
 
 Étapes :
-  1. (re)crée la table orders_skew dans tpch_sf01 et tpch ;
+  1. crée la table orders_skew dans tpch_sf01 et tpch si elle n'existe pas (avec
+     --recreate-skew, la supprime et la recrée : nouvel OID, donc nouveaux queryid de s01 / s02) ;
   2. remet pg_stat_statements à zéro ;
   3. exécute les 22 requêtes TPC-H et les 2 requêtes sur orders_skew dans les deux bases
      (SF 0,1 : 1 à 5 appels par requête, tirés avec une graine fixe, un seul si l'appel dure
@@ -11,7 +12,7 @@
      queryid (calculé par EXPLAIN VERBOSE, puis vérifié dans pg_stat_statements) ;
   6. enregistre les plans EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) de Q3, Q9 et Q18 (SF 1).
 
-Usage : python scripts/run_workload.py [--timeout 180]
+Usage : python scripts/run_workload.py [--timeout 180] [--recreate-skew]
 """
 
 from __future__ import annotations
@@ -118,16 +119,24 @@ def prepare_session(conn: psycopg.Connection, track: bool = True) -> None:
         conn.execute("SET pg_stat_statements.track = 'none'")
 
 
-def create_orders_skew(conn: psycopg.Connection) -> float:
-    conn.execute(SKEW_SQL.read_text(encoding="utf-8"))
-    conn.execute("VACUUM (FREEZE, ANALYZE) orders_skew")
+def create_orders_skew(conn: psycopg.Connection, recreate: bool = False) -> tuple[bool, float]:
+    """Crée orders_skew si elle est absente (ou si recreate) ; renvoie (créée, part déséquilibrée).
+
+    Une table existante est gardée telle quelle : la recréer change son OID, donc les queryid
+    de s01 et s02, et désaccorde data/workload/queries.jsonl de pg_stat_statements (issue #40).
+    """
+    (exists,) = conn.execute("SELECT to_regclass('public.orders_skew') IS NOT NULL").fetchone()
+    created = recreate or not exists
+    if created:
+        conn.execute(SKEW_SQL.read_text(encoding="utf-8"))
+        conn.execute("VACUUM (FREEZE, ANALYZE) orders_skew")
     (share,) = conn.execute(
         """
         SELECT avg((o_custkey <= (SELECT greatest(count(*) / 100, 1) FROM customer))::int)
         FROM orders_skew
         """
     ).fetchone()
-    return float(share)
+    return created, float(share)
 
 
 def write_csv(path: Path, header: list[str], rows: list) -> None:
@@ -141,6 +150,11 @@ def write_csv(path: Path, header: list[str], rows: list) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--timeout", type=int, default=180, help="délai max par exécution (s)")
+    parser.add_argument(
+        "--recreate-skew",
+        action="store_true",
+        help="supprimer et recréer orders_skew (change les queryid de s01 et s02)",
+    )
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
@@ -162,8 +176,11 @@ def main() -> int:
     for dbname in databases:
         with psycopg.connect(make_conninfo(admin_url, dbname=dbname), autocommit=True) as conn:
             prepare_session(conn, track=False)
-            share = create_orders_skew(conn)
-            print(f"== {dbname} : orders_skew créée, {share:.1%} des commandes sur 1 % des clients")
+            created, share = create_orders_skew(conn, recreate=args.recreate_skew)
+            etat = "créée" if created else "existante, conservée"
+            print(
+                f"== {dbname} : orders_skew {etat}, {share:.1%} des commandes sur 1 % des clients"
+            )
 
     with psycopg.connect(admin_url, autocommit=True) as conn:
         conn.execute("SELECT pg_stat_statements_reset()")
