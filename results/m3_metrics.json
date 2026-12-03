@@ -1,0 +1,488 @@
+{
+  "description": "T15 : M3, régression LightGBM de log10(temps) sur les est_* seules",
+  "graine": 42,
+  "n_plis": 6,
+  "critere_choix": "R² hors pli sur log10(temps) ; à 0.005 près : configuration la plus simple (arbres × feuilles)",
+  "liste_gabarits_mis_de_cote": [
+    "t05",
+    "t11",
+    "t14",
+    "t19",
+    "t21",
+    "t23"
+  ],
+  "variables": [
+    "est_total_cost",
+    "est_plan_rows",
+    "est_n_nodes",
+    "est_n_seq_scan",
+    "est_n_index_scan",
+    "est_n_nested_loop",
+    "est_n_join",
+    "est_n_sort",
+    "est_has_subplan",
+    "est_max_seq_scan_cost_share",
+    "est_func_in_filter",
+    "est_n_hash_merge_join",
+    "est_max_nl_outer_rows",
+    "est_max_sort_bytes",
+    "est_max_depth"
+  ],
+  "definitions": {
+    "cible": "log10(exec_time_ms), temps mesuré par EXPLAIN ANALYZE (Execution Time) dans D1",
+    "r2": "R² sur log10(temps) (indépendant de la base du logarithme)",
+    "erreur_relative_mediane": "médiane de |temps prédit - temps réel| / temps réel, en ms",
+    "part_facteur_2": "part des plans dont le temps prédit est entre la moitié et le double du réel",
+    "couverture_fourchette": "part des plans dont le temps réel est dans la fourchette (quantiles 0.1 et 0.9 des résidus hors pli) ; visée 80%"
+  },
+  "note_plans": "est_* et temps de D1 viennent du même plan, obtenu dans la session dégradée de T5 (défauts, work_mem 64MB ou 64kB) ; /estimate recevra le plan normal : voir results/m3_workload_check.json",
+  "effectifs": {
+    "entrainement": {
+      "plans": 2573,
+      "gabarits": 24,
+      "par_echelle": {
+        "SF 0.1": 1233,
+        "SF 1": 1340
+      },
+      "temps_ms_min_median_max": [
+        0.059,
+        38.929,
+        9878.444
+      ]
+    },
+    "mis_de_cote": {
+      "plans": 815,
+      "gabarits": 6,
+      "par_echelle": {
+        "SF 0.1": 395,
+        "SF 1": 420
+      },
+      "temps_ms_min_median_max": [
+        0.052,
+        56.05,
+        8687.797
+      ]
+    }
+  },
+  "versions": {
+    "python": "3.12.10",
+    "scikit-learn": "1.5.2",
+    "lightgbm": "4.5.0",
+    "pandas": "2.2.3",
+    "numpy": "2.5.5"
+  },
+  "validation_croisee": {
+    "m3": {
+      "parametres": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "num_leaves": 15,
+        "min_child_samples": 10
+      },
+      "n": 2573,
+      "r2": 0.7099,
+      "erreur_relative_mediane": 0.4265,
+      "part_facteur_2": 0.6681,
+      "mae_log10": 0.3217,
+      "spearman": 0.8656,
+      "couverture_fourchette": 0.7995,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 1233,
+          "r2": 0.5083,
+          "erreur_relative_mediane": 0.3952,
+          "part_facteur_2": 0.6942,
+          "mae_log10": 0.301,
+          "spearman": 0.798,
+          "couverture_fourchette": 0.8159
+        },
+        "SF 1": {
+          "n": 1340,
+          "r2": 0.6423,
+          "erreur_relative_mediane": 0.4557,
+          "part_facteur_2": 0.644,
+          "mae_log10": 0.3407,
+          "spearman": 0.8463,
+          "couverture_fourchette": 0.7843
+        }
+      }
+    },
+    "cout_temps": {
+      "n": 2573,
+      "r2": 0.6457,
+      "erreur_relative_mediane": 0.5472,
+      "part_facteur_2": 0.5729,
+      "mae_log10": 0.3858,
+      "spearman": 0.8643,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 1233,
+          "r2": 0.3975,
+          "erreur_relative_mediane": 0.5321,
+          "part_facteur_2": 0.6115,
+          "mae_log10": 0.353,
+          "spearman": 0.8117
+        },
+        "SF 1": {
+          "n": 1340,
+          "r2": 0.564,
+          "erreur_relative_mediane": 0.5594,
+          "part_facteur_2": 0.5373,
+          "mae_log10": 0.4159,
+          "spearman": 0.8536
+        }
+      }
+    },
+    "constante": {
+      "n": 2573,
+      "r2": -0.0123,
+      "erreur_relative_mediane": 0.9112,
+      "part_facteur_2": 0.3272,
+      "mae_log10": 0.7571,
+      "spearman": -0.1896,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 1233,
+          "r2": -0.6146,
+          "erreur_relative_mediane": 1.2707,
+          "part_facteur_2": 0.412,
+          "mae_log10": 0.6469,
+          "spearman": -0.2549
+        },
+        "SF 1": {
+          "n": 1340,
+          "r2": -0.305,
+          "erreur_relative_mediane": 0.901,
+          "part_facteur_2": 0.2493,
+          "mae_log10": 0.8585,
+          "spearman": -0.2242
+        }
+      }
+    },
+    "echelle_seule": {
+      "n": 2573,
+      "r2": 0.2555,
+      "erreur_relative_mediane": 0.8282,
+      "part_facteur_2": 0.2192,
+      "mae_log10": 0.6748,
+      "spearman": 0.3853,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 1233,
+          "r2": -0.048,
+          "erreur_relative_mediane": 0.7542,
+          "part_facteur_2": 0.2587,
+          "mae_log10": 0.59,
+          "spearman": -0.2654
+        },
+        "SF 1": {
+          "n": 1340,
+          "r2": -0.0377,
+          "erreur_relative_mediane": 0.8953,
+          "part_facteur_2": 0.1828,
+          "mae_log10": 0.7528,
+          "spearman": -0.2713
+        }
+      }
+    }
+  },
+  "fourchette": {
+    "quantiles": [
+      0.1,
+      0.9
+    ],
+    "residus_log10": [
+      -0.4288,
+      0.4318
+    ],
+    "facteurs": [
+      0.3725,
+      2.7028
+    ],
+    "note": "fixée sur les résidus hors pli des 24 gabarits d'entraînement ; temps bas = prédit × premier facteur, temps haut = prédit × second facteur"
+  },
+  "gabarits_mis_de_cote": {
+    "m3": {
+      "n": 815,
+      "r2": 0.7927,
+      "erreur_relative_mediane": 0.2869,
+      "part_facteur_2": 0.6908,
+      "mae_log10": 0.2957,
+      "spearman": 0.901,
+      "couverture_fourchette": 0.7853,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 395,
+          "r2": 0.6394,
+          "erreur_relative_mediane": 0.2991,
+          "part_facteur_2": 0.6608,
+          "mae_log10": 0.2939,
+          "spearman": 0.8777,
+          "couverture_fourchette": 0.7418
+        },
+        "SF 1": {
+          "n": 420,
+          "r2": 0.7745,
+          "erreur_relative_mediane": 0.2762,
+          "part_facteur_2": 0.719,
+          "mae_log10": 0.2974,
+          "spearman": 0.9202,
+          "couverture_fourchette": 0.8262
+        }
+      },
+      "par_gabarit": {
+        "t05": {
+          "n": 172,
+          "r2": 0.9091,
+          "erreur_relative_mediane": 0.2289,
+          "part_facteur_2": 0.8547,
+          "mae_log10": 0.1558,
+          "spearman": 0.9488,
+          "couverture_fourchette": 0.9302
+        },
+        "t11": {
+          "n": 95,
+          "r2": -0.581,
+          "erreur_relative_mediane": 1.8781,
+          "part_facteur_2": 0.1158,
+          "mae_log10": 0.6371,
+          "spearman": 0.6657,
+          "couverture_fourchette": 0.3579
+        },
+        "t14": {
+          "n": 112,
+          "r2": 0.5882,
+          "erreur_relative_mediane": 0.2084,
+          "part_facteur_2": 0.6429,
+          "mae_log10": 0.3193,
+          "spearman": 0.9422,
+          "couverture_fourchette": 0.7589
+        },
+        "t19": {
+          "n": 236,
+          "r2": 0.7774,
+          "erreur_relative_mediane": 0.1959,
+          "part_facteur_2": 0.7542,
+          "mae_log10": 0.267,
+          "spearman": 0.8044,
+          "couverture_fourchette": 0.8347
+        },
+        "t21": {
+          "n": 122,
+          "r2": 0.2407,
+          "erreur_relative_mediane": 0.2463,
+          "part_facteur_2": 0.7213,
+          "mae_log10": 0.3489,
+          "spearman": 0.6265,
+          "couverture_fourchette": 0.7213
+        },
+        "t23": {
+          "n": 78,
+          "r2": 0.9136,
+          "erreur_relative_mediane": 0.2866,
+          "part_facteur_2": 0.859,
+          "mae_log10": 0.1584,
+          "spearman": 0.981,
+          "couverture_fourchette": 0.9744
+        }
+      },
+      "par_label": {
+        "fonction_colonne": {
+          "n": 170,
+          "r2": 0.8779,
+          "erreur_relative_mediane": 0.4155,
+          "part_facteur_2": 0.6412,
+          "mae_log10": 0.2493,
+          "spearman": 0.9063,
+          "couverture_fourchette": 0.8235
+        },
+        "index_manquant": {
+          "n": 120,
+          "r2": 0.927,
+          "erreur_relative_mediane": 0.1486,
+          "part_facteur_2": 0.875,
+          "mae_log10": 0.1184,
+          "spearman": 0.9914,
+          "couverture_fourchette": 0.925
+        },
+        "jointure_inadaptee": {
+          "n": 124,
+          "r2": 0.9892,
+          "erreur_relative_mediane": 0.0962,
+          "part_facteur_2": 0.9758,
+          "mae_log10": 0.064,
+          "spearman": 0.9815,
+          "couverture_fourchette": 0.9919
+        },
+        "mauvaise_estimation": {
+          "n": 145,
+          "r2": 0.1444,
+          "erreur_relative_mediane": 0.9425,
+          "part_facteur_2": 0.1586,
+          "mae_log10": 0.8714,
+          "spearman": 0.5473,
+          "couverture_fourchette": 0.3172
+        },
+        "saine": {
+          "n": 120,
+          "r2": 0.8469,
+          "erreur_relative_mediane": 0.5855,
+          "part_facteur_2": 0.5917,
+          "mae_log10": 0.3198,
+          "spearman": 0.9643,
+          "couverture_fourchette": 0.7
+        },
+        "tri_disque": {
+          "n": 136,
+          "r2": 0.9652,
+          "erreur_relative_mediane": 0.1503,
+          "part_facteur_2": 0.9853,
+          "mae_log10": 0.0865,
+          "spearman": 0.9513,
+          "couverture_fourchette": 1.0
+        }
+      }
+    },
+    "cout_temps": {
+      "n": 815,
+      "r2": 0.7303,
+      "erreur_relative_mediane": 0.6681,
+      "part_facteur_2": 0.5104,
+      "mae_log10": 0.414,
+      "spearman": 0.8901,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 395,
+          "r2": 0.6552,
+          "erreur_relative_mediane": 0.5234,
+          "part_facteur_2": 0.6025,
+          "mae_log10": 0.3437,
+          "spearman": 0.8433
+        },
+        "SF 1": {
+          "n": 420,
+          "r2": 0.6501,
+          "erreur_relative_mediane": 0.7213,
+          "part_facteur_2": 0.4238,
+          "mae_log10": 0.4802,
+          "spearman": 0.9112
+        }
+      }
+    },
+    "constante": {
+      "n": 815,
+      "r2": -0.0173,
+      "erreur_relative_mediane": 0.9194,
+      "part_facteur_2": 0.3129,
+      "mae_log10": 0.8369,
+      "spearman": null,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 395,
+          "r2": -0.2571,
+          "erreur_relative_mediane": 0.6778,
+          "part_facteur_2": 0.4304,
+          "mae_log10": 0.6109,
+          "spearman": null
+        },
+        "SF 1": {
+          "n": 420,
+          "r2": -0.34,
+          "erreur_relative_mediane": 0.9511,
+          "part_facteur_2": 0.2024,
+          "mae_log10": 1.0495,
+          "spearman": null
+        }
+      }
+    },
+    "echelle_seule": {
+      "n": 815,
+      "r2": 0.2058,
+      "erreur_relative_mediane": 0.8596,
+      "part_facteur_2": 0.1902,
+      "mae_log10": 0.7769,
+      "spearman": 0.4989,
+      "par_echelle": {
+        "SF 0.1": {
+          "n": 395,
+          "r2": -0.0455,
+          "erreur_relative_mediane": 0.8074,
+          "part_facteur_2": 0.2203,
+          "mae_log10": 0.6466,
+          "spearman": null
+        },
+        "SF 1": {
+          "n": 420,
+          "r2": -0.017,
+          "erreur_relative_mediane": 0.9522,
+          "part_facteur_2": 0.1619,
+          "mae_log10": 0.8995,
+          "spearman": null
+        }
+      }
+    }
+  },
+  "references": {
+    "cout_temps": {
+      "formule": "log10(temps) = pente * log10(est_total_cost) + ordonnee",
+      "pente": 0.7536,
+      "ordonnee": -1.5531,
+      "pente_exacte": 0.7535702025199242,
+      "ordonnee_exacte": -1.553096944022434
+    },
+    "constante": "médiane de log10(temps) des 24 gabarits",
+    "echelle_seule": "moyenne de log10(temps) par facteur d'échelle (scale, variable interdite à M3) : diagnostic de la part du R² due à l'écart entre échelles"
+  },
+  "importances": {
+    "type": "gain LightGBM, normalisé (mesure seulement)",
+    "valeurs": {
+      "est_total_cost": 0.8331,
+      "est_plan_rows": 0.0851,
+      "est_max_sort_bytes": 0.0212,
+      "est_max_seq_scan_cost_share": 0.0177,
+      "est_n_index_scan": 0.0163,
+      "est_n_seq_scan": 0.0138,
+      "est_max_depth": 0.0051,
+      "est_max_nl_outer_rows": 0.0034,
+      "est_n_nodes": 0.0022,
+      "est_func_in_filter": 0.0011,
+      "est_n_join": 0.0006,
+      "est_n_sort": 0.0004,
+      "est_n_nested_loop": 0.0,
+      "est_n_hash_merge_join": 0.0,
+      "est_has_subplan": 0.0
+    }
+  },
+  "seuil_lenteur": {
+    "SLOW_MS": 30000,
+    "source": "scripts/run_workload.py (seule définition de la lenteur dans le projet)",
+    "usage": "alerte « risque de lenteur » de /estimate, appliquée dans T11 ; seuil fixé avant toute mesure",
+    "plans_d1_au_dessus": 0,
+    "temps_max_d1_ms": 9878.444,
+    "borne_haute_prediction_ms": 97821.8993,
+    "borne_haute_fourchette_ms": 264394.557,
+    "note": "un modèle à arbres ne prédit jamais au-delà de sa borne haute : si elle est sous SLOW_MS, seule la borne haute de la fourchette peut déclencher l'alerte"
+  },
+  "modele": {
+    "taille_mo": 0.3,
+    "versionne": true
+  },
+  "objectif_L1": {
+    "indicateurs": "R² global >= 0.7 sur log10(temps) et erreur relative médiane <= 50% sur les 6 gabarits mis de côté ; M3 doit battre la référence coût -> temps (R² plus haut et erreur relative médiane plus basse)",
+    "m3_r2": 0.7927,
+    "m3_erreur_relative_mediane": 0.2869,
+    "atteint_r2": true,
+    "atteint_erreur_relative": true,
+    "lecture_r2": {
+      "r2_global": 0.7927,
+      "r2_par_echelle": {
+        "SF 0.1": 0.6394,
+        "SF 1": 0.7745
+      },
+      "global_passe_seulement_grace_a_l_ecart_entre_echelles": false
+    },
+    "reference_cout_temps_r2": 0.7303,
+    "reference_cout_temps_erreur_relative_mediane": 0.6681,
+    "bat_reference_cout_temps": true
+  }
+}
