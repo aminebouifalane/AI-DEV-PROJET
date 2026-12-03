@@ -1,7 +1,7 @@
 """Tests de T4 sans base de données : caractéristiques et règles.
 
 - caractéristiques extraites des 3 plans réels de data/sample/plans/ ;
-- anti-fuite : les est_* ne dépendent que du plan estimé, les act_* valent None sans ANALYZE ;
+- anti-fuite : les est_* ne dépendent que du plan estimé, les act_* sont absentes sans ANALYZE ;
 - chaque règle se déclenche sur le cas qu'elle vise, dans l'ordre prévu.
 """
 
@@ -12,34 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from src.features import extract_features
+from src.features import ACT_FEATURES, EST_FEATURES, extract_features
 from src.rules import CLASSES, diagnose
 
 PLANS = Path(__file__).resolve().parents[1] / "data" / "sample" / "plans"
 
-EST_KEYS = {
-    "est_total_cost",
-    "est_plan_rows",
-    "est_n_nodes",
-    "est_n_seq_scan",
-    "est_n_index_scan",
-    "est_n_nested_loop",
-    "est_n_join",
-    "est_n_sort",
-    "est_has_subplan",
-    "est_max_seq_scan_cost_share",
-    "est_func_in_filter",
-}
-ACT_KEYS = {
-    "act_exec_time_ms",
-    "act_max_seq_scan_rows_read",
-    "act_top_seq_scan_removed_ratio",
-    "act_sort_disk_kb",
-    "act_temp_written_blks",
-    "act_shared_read_blks",
-    "act_max_est_error",
-    "act_max_inner_loops",
-}
+EST_KEYS = set(EST_FEATURES)
+ACT_KEYS = set(ACT_FEATURES)
 
 # Clés que seul EXPLAIN ANALYZE (ou BUFFERS) produit.
 ANALYZE_ONLY = re.compile(
@@ -77,8 +56,8 @@ def test_pas_de_fuite_entre_est_et_act(name):
     plan = _load(name)
     with_analyze = extract_features(plan)
     without = extract_features(_strip_analyze(copy.deepcopy(plan)))
-    assert {k: without[k] for k in EST_KEYS} == {k: with_analyze[k] for k in EST_KEYS}
-    assert all(without[k] is None for k in ACT_KEYS)
+    assert without == {k: with_analyze[k] for k in EST_KEYS}
+    assert set(without) == EST_KEYS
 
 
 @pytest.mark.parametrize("name", ["q03", "q09", "q18"])
@@ -123,14 +102,8 @@ def test_ordre_des_regles():
 
 
 def test_plan_non_execute_utilise_le_cout_estime():
-    f = (
-        dict.fromkeys(EST_KEYS, 0.0)
-        | dict.fromkeys(ACT_KEYS)
-        | {
-            "est_n_seq_scan": 1.0,
-            "est_max_seq_scan_cost_share": 0.8,
-        }
-    )
+    # Plan non exécuté : extract_features ne renvoie aucune clé act_*.
+    f = dict.fromkeys(EST_KEYS, 0.0) | {"est_n_seq_scan": 1.0, "est_max_seq_scan_cost_share": 0.8}
     assert diagnose(f)[0] == "index_manquant"
 
 
