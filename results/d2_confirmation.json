@@ -1,0 +1,83 @@
+{
+  "definition": {
+    "gain_hypo": "(cost_before - cost_after_hypo) / cost_before * 100 (HypoPG, EXPLAIN)",
+    "gain_real_cost": "même formule, coût EXPLAIN avec l'index réellement créé",
+    "gain_real_time": "(t_avant - t_après) / t_avant * 100, médiane de 3 EXPLAIN ANALYZE après une exécution de chauffe",
+    "ecart": "valeur absolue de la différence, en points de pourcentage"
+  },
+  "echantillon": "Stratifié autour du seuil de 20 %, NON représentatif de D2 : par (facteur d'échelle, table), 60% des cas tirés parmi les paires à gain HypoPG > 20 % et le reste parmi 0 < gain < 20 % ; les paires à gain nul ou négatif (majoritaires dans D2) sont exclues. Les écarts et taux d'accord valent pour cette zone, pas pour D2.",
+  "tous": {
+    "n": 50,
+    "ecart_abs_hypo_vs_cout_reel_points": {
+      "median": 0.14,
+      "q1": 0.03,
+      "q3": 0.71,
+      "max": 14.46
+    },
+    "ecart_abs_hypo_vs_temps_reel_points": {
+      "median": 19.45,
+      "q1": 5.09,
+      "q3": 31.14,
+      "max": 142.72
+    },
+    "accord_decision_20pct_cout_reel": 0.94,
+    "accord_decision_20pct_temps_reel": 0.8,
+    "index_reel_utilise": 49
+  },
+  "sf_0.1": {
+    "n": 25,
+    "ecart_abs_hypo_vs_cout_reel_points": {
+      "median": 0.1,
+      "q1": 0.03,
+      "q3": 0.57,
+      "max": 13.48
+    },
+    "ecart_abs_hypo_vs_temps_reel_points": {
+      "median": 15.59,
+      "q1": 4.71,
+      "q3": 31.6,
+      "max": 77.64
+    },
+    "accord_decision_20pct_cout_reel": 0.96,
+    "accord_decision_20pct_temps_reel": 0.84,
+    "index_reel_utilise": 25
+  },
+  "sf_1": {
+    "n": 25,
+    "ecart_abs_hypo_vs_cout_reel_points": {
+      "median": 0.21,
+      "q1": 0.03,
+      "q3": 0.84,
+      "max": 14.46
+    },
+    "ecart_abs_hypo_vs_temps_reel_points": {
+      "median": 24.93,
+      "q1": 7.52,
+      "q3": 33.99,
+      "max": 142.72
+    },
+    "accord_decision_20pct_cout_reel": 0.92,
+    "accord_decision_20pct_temps_reel": 0.76,
+    "index_reel_utilise": 24
+  },
+  "par_table": {
+    "lineitem": 14,
+    "orders": 8,
+    "orders_skew": 2,
+    "part": 8,
+    "partsupp": 8,
+    "customer": 6,
+    "supplier": 4
+  },
+  "par_strate": {
+    "haut": 26,
+    "bas": 24
+  },
+  "gabarits": 24,
+  "remplaces": 0,
+  "reports_de_strate": [
+    "sf 0.1 supplier : 1 cas reporté(s) de la strate haute (seulement 0 requête(s) à gain > 20 %) vers la strate basse",
+    "sf 1.0 supplier : 1 cas reporté(s) de la strate haute (seulement 0 requête(s) à gain > 20 %) vers la strate basse"
+  ],
+  "duree_s": 234
+}
