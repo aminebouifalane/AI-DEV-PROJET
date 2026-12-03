@@ -1,0 +1,18 @@
+{
+  "controle": "|coût total du plan rejoué - cost_before de D2| / cost_before <= 0.5 % pour chaque requête (bloquant)",
+  "tolerance_relative_pct": 0.5,
+  "requetes_verifiees": 2808,
+  "ecart_relatif_max_pct_par_echelle": {
+    "SF 0.1": 0.08,
+    "SF 1": 0.458
+  },
+  "cause_probable_des_ecarts": "reltuples (et relpages) de customer, part et partsupp sont passés de l'estimation d'ANALYZE au nombre exact de lignes depuis la génération de D2, sans nouvel ANALYZE : très probablement les CREATE INDEX des 50 confirmations de T8, qui mettent à jour pg_class sur place, ce que le ROLLBACK n'annule pas (hypothèse cohérente, non prouvée)",
+  "paires": 20700,
+  "ecarts": 0,
+  "exemples_ecarts": [],
+  "information": {
+    "node_cost_share_differents_de_D2": 1514,
+    "n_distinct_col1_differents_de_D2": 1820
+  },
+  "base_inchangee": true
+}
