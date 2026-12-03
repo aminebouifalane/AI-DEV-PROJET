@@ -1,0 +1,914 @@
+{
+  "description": "T7 : M1 et M1-est, GroupKFold par gabarit, comparaison aux règles de T4",
+  "graine": 42,
+  "n_plis": 6,
+  "critere_choix": "F1 macro hors pli (prédictions réunies) ; égalité à 0.005 près : configuration la plus simple (borne du nombre de feuilles × arbres)",
+  "gabarits_mis_de_cote": [
+    "t05",
+    "t11",
+    "t14",
+    "t19",
+    "t21",
+    "t23"
+  ],
+  "note_jointure_inadaptee": "Sur les 6 gabarits mis de côté, jointure_inadaptee ne vient que de t19 : son F1 par classe repose sur un seul gabarit.",
+  "effectifs": {
+    "entrainement": {
+      "plans": 2573,
+      "gabarits": 24,
+      "par_classe": {
+        "index_manquant": 432,
+        "tri_disque": 414,
+        "jointure_inadaptee": 434,
+        "mauvaise_estimation": 425,
+        "fonction_colonne": 408,
+        "saine": 460
+      },
+      "par_echelle": {
+        "SF 0.1": 1233,
+        "SF 1": 1340
+      }
+    },
+    "mis_de_cote": {
+      "plans": 815,
+      "gabarits": 6,
+      "par_classe": {
+        "index_manquant": 120,
+        "tri_disque": 136,
+        "jointure_inadaptee": 124,
+        "mauvaise_estimation": 145,
+        "fonction_colonne": 170,
+        "saine": 120
+      },
+      "par_echelle": {
+        "SF 0.1": 395,
+        "SF 1": 420
+      }
+    }
+  },
+  "versions": {
+    "python": "3.12.10",
+    "scikit-learn": "1.5.2",
+    "lightgbm": "4.5.0",
+    "pandas": "2.2.3",
+    "numpy": "2.5.5"
+  },
+  "m1": {
+    "variables": [
+      "est_total_cost",
+      "est_plan_rows",
+      "est_n_nodes",
+      "est_n_seq_scan",
+      "est_n_index_scan",
+      "est_n_nested_loop",
+      "est_n_join",
+      "est_n_sort",
+      "est_has_subplan",
+      "est_max_seq_scan_cost_share",
+      "est_func_in_filter",
+      "est_n_hash_merge_join",
+      "est_max_nl_outer_rows",
+      "est_max_sort_bytes",
+      "est_max_depth",
+      "act_exec_time_ms",
+      "act_max_seq_scan_rows_read",
+      "act_top_seq_scan_removed_ratio",
+      "act_sort_disk_kb",
+      "act_shared_read_blks",
+      "act_max_est_error",
+      "act_max_inner_loops",
+      "act_max_hash_batches",
+      "act_root_est_error",
+      "act_shared_hit_ratio"
+    ],
+    "famille": "lightgbm",
+    "parametres": {
+      "n_estimators": 200,
+      "learning_rate": 0.1,
+      "num_leaves": 15,
+      "min_child_samples": 10,
+      "class_weight": null
+    },
+    "meilleur_f1_cv_par_famille": {
+      "random_forest": 0.9094,
+      "lightgbm": 0.9147
+    },
+    "validation_croisee": {
+      "n": 2573,
+      "f1_macro": 0.9145,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.9272,
+        "SF 1": 0.9026
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.8442,
+        "tri_disque": 1.0,
+        "jointure_inadaptee": 1.0,
+        "mauvaise_estimation": 0.8295,
+        "fonction_colonne": 1.0,
+        "saine": 0.813
+      },
+      "exactitude": 0.9126
+    },
+    "validation_croisee_sans_act_exec_time_ms": {
+      "note": "même famille et mêmes paramètres, validation croisée seulement",
+      "n": 2573,
+      "f1_macro": 0.9107,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.9227,
+        "SF 1": 0.8998
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.8365,
+        "tri_disque": 1.0,
+        "jointure_inadaptee": 1.0,
+        "mauvaise_estimation": 0.8222,
+        "fonction_colonne": 1.0,
+        "saine": 0.8055
+      },
+      "exactitude": 0.9087
+    },
+    "gabarits_mis_de_cote": {
+      "n": 815,
+      "f1_macro": 0.9326,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.9063,
+        "SF 1": 0.9543
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.8889,
+        "tri_disque": 1.0,
+        "jointure_inadaptee": 0.8552,
+        "mauvaise_estimation": 0.9667,
+        "fonction_colonne": 0.9759,
+        "saine": 0.9091
+      },
+      "exactitude": 0.9362,
+      "par_gabarit": {
+        "t05": {
+          "n": 172,
+          "classes": [
+            "index_manquant",
+            "tri_disque",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        },
+        "t11": {
+          "n": 95,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        },
+        "t14": {
+          "n": 112,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        },
+        "t19": {
+          "n": 236,
+          "classes": [
+            "index_manquant",
+            "jointure_inadaptee",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        },
+        "t21": {
+          "n": 122,
+          "classes": [
+            "tri_disque",
+            "mauvaise_estimation",
+            "saine"
+          ],
+          "f1_macro": 0.8889,
+          "exactitude": 0.918
+        },
+        "t23": {
+          "n": 78,
+          "classes": [
+            "index_manquant",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.5111,
+          "exactitude": 0.4615
+        }
+      },
+      "confusion": {
+        "lignes_vraies_colonnes_predites": [
+          "index_manquant",
+          "tri_disque",
+          "jointure_inadaptee",
+          "mauvaise_estimation",
+          "fonction_colonne",
+          "saine"
+        ],
+        "matrice": [
+          [
+            96,
+            0,
+            24,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            136,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            124,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            145,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            8,
+            0,
+            162,
+            0
+          ],
+          [
+            0,
+            0,
+            10,
+            10,
+            0,
+            100
+          ]
+        ]
+      }
+    },
+    "importances": {
+      "modele": {
+        "type": "gain LightGBM, normalisé",
+        "valeurs": {
+          "est_func_in_filter": 0.2328,
+          "act_sort_disk_kb": 0.1865,
+          "est_n_seq_scan": 0.1531,
+          "act_root_est_error": 0.0894,
+          "est_max_seq_scan_cost_share": 0.0829,
+          "est_n_index_scan": 0.067,
+          "est_plan_rows": 0.0603,
+          "act_top_seq_scan_removed_ratio": 0.0367,
+          "est_max_sort_bytes": 0.0181,
+          "est_total_cost": 0.0169,
+          "act_max_est_error": 0.0145,
+          "est_max_nl_outer_rows": 0.008,
+          "est_n_nested_loop": 0.0076,
+          "est_n_sort": 0.0055,
+          "act_exec_time_ms": 0.0054,
+          "act_shared_hit_ratio": 0.0048,
+          "est_n_nodes": 0.0035,
+          "act_max_inner_loops": 0.0034,
+          "act_shared_read_blks": 0.0032,
+          "est_max_depth": 0.0006,
+          "act_max_seq_scan_rows_read": 0.0,
+          "est_n_hash_merge_join": 0.0,
+          "est_n_join": 0.0,
+          "act_max_hash_batches": 0.0,
+          "est_has_subplan": 0.0
+        }
+      },
+      "permutation_mis_de_cote": {
+        "type": "baisse du F1 macro sur les 6 gabarits, 10 répétitions (mesure seulement, aucun choix ne s'en sert)",
+        "valeurs": {
+          "act_sort_disk_kb": 0.2659,
+          "est_func_in_filter": 0.2517,
+          "est_n_seq_scan": 0.1805,
+          "act_root_est_error": 0.1237,
+          "est_max_seq_scan_cost_share": 0.087,
+          "act_top_seq_scan_removed_ratio": 0.0584,
+          "est_plan_rows": 0.0135,
+          "est_n_index_scan": 0.0092,
+          "est_max_nl_outer_rows": 0.008,
+          "act_max_inner_loops": 0.0037,
+          "act_max_est_error": 0.0006,
+          "act_max_seq_scan_rows_read": 0.0004,
+          "est_n_sort": 0.0004,
+          "act_max_hash_batches": 0.0,
+          "act_shared_read_blks": 0.0,
+          "est_has_subplan": 0.0,
+          "est_max_depth": 0.0,
+          "est_n_hash_merge_join": 0.0,
+          "est_n_join": 0.0,
+          "est_n_nested_loop": 0.0,
+          "est_n_nodes": 0.0,
+          "est_max_sort_bytes": -0.0001,
+          "act_exec_time_ms": -0.0003,
+          "act_shared_hit_ratio": -0.0014,
+          "est_total_cost": -0.0025
+        }
+      }
+    }
+  },
+  "m1_est": {
+    "variables": [
+      "est_total_cost",
+      "est_plan_rows",
+      "est_n_nodes",
+      "est_n_seq_scan",
+      "est_n_index_scan",
+      "est_n_nested_loop",
+      "est_n_join",
+      "est_n_sort",
+      "est_has_subplan",
+      "est_max_seq_scan_cost_share",
+      "est_func_in_filter",
+      "est_n_hash_merge_join",
+      "est_max_nl_outer_rows",
+      "est_max_sort_bytes",
+      "est_max_depth"
+    ],
+    "famille": "lightgbm",
+    "parametres": {
+      "n_estimators": 200,
+      "learning_rate": 0.1,
+      "num_leaves": 15,
+      "min_child_samples": 30,
+      "class_weight": null
+    },
+    "meilleur_f1_cv_par_famille": {
+      "random_forest": 0.8027,
+      "lightgbm": 0.8126
+    },
+    "validation_croisee": {
+      "n": 2573,
+      "f1_macro": 0.8126,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.8124,
+        "SF 1": 0.8129
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.8646,
+        "tri_disque": 0.6795,
+        "jointure_inadaptee": 0.9137,
+        "mauvaise_estimation": 0.7404,
+        "fonction_colonne": 1.0,
+        "saine": 0.6773
+      },
+      "exactitude": 0.8146
+    },
+    "gabarits_mis_de_cote": {
+      "n": 815,
+      "f1_macro": 0.7749,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.7978,
+        "SF 1": 0.7523
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.6048,
+        "tri_disque": 0.686,
+        "jointure_inadaptee": 0.9118,
+        "mauvaise_estimation": 0.7472,
+        "fonction_colonne": 1.0,
+        "saine": 0.7
+      },
+      "exactitude": 0.7865,
+      "par_gabarit": {
+        "t05": {
+          "n": 172,
+          "classes": [
+            "index_manquant",
+            "tri_disque",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.6361,
+          "exactitude": 0.6047
+        },
+        "t11": {
+          "n": 95,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        },
+        "t14": {
+          "n": 112,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        },
+        "t19": {
+          "n": 236,
+          "classes": [
+            "index_manquant",
+            "jointure_inadaptee",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.9267,
+          "exactitude": 0.9661
+        },
+        "t21": {
+          "n": 122,
+          "classes": [
+            "tri_disque",
+            "mauvaise_estimation",
+            "saine"
+          ],
+          "f1_macro": 0.2906,
+          "exactitude": 0.5574
+        },
+        "t23": {
+          "n": 78,
+          "classes": [
+            "index_manquant",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.3333,
+          "exactitude": 0.4359
+        }
+      },
+      "confusion": {
+        "lignes_vraies_colonnes_predites": [
+          "index_manquant",
+          "tri_disque",
+          "jointure_inadaptee",
+          "mauvaise_estimation",
+          "fonction_colonne",
+          "saine"
+        ],
+        "matrice": [
+          [
+            88,
+            0,
+            24,
+            0,
+            0,
+            8
+          ],
+          [
+            49,
+            83,
+            0,
+            1,
+            0,
+            3
+          ],
+          [
+            0,
+            0,
+            124,
+            0,
+            0,
+            0
+          ],
+          [
+            34,
+            0,
+            0,
+            99,
+            0,
+            12
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            170,
+            0
+          ],
+          [
+            0,
+            23,
+            0,
+            20,
+            0,
+            77
+          ]
+        ]
+      }
+    },
+    "importances": {
+      "modele": {
+        "type": "gain LightGBM, normalisé",
+        "valeurs": {
+          "est_func_in_filter": 0.2211,
+          "est_plan_rows": 0.181,
+          "est_n_seq_scan": 0.172,
+          "est_max_sort_bytes": 0.128,
+          "est_max_seq_scan_cost_share": 0.119,
+          "est_n_index_scan": 0.0705,
+          "est_total_cost": 0.0675,
+          "est_n_nodes": 0.0134,
+          "est_max_nl_outer_rows": 0.0099,
+          "est_n_nested_loop": 0.0074,
+          "est_max_depth": 0.0053,
+          "est_n_hash_merge_join": 0.003,
+          "est_n_sort": 0.0019,
+          "est_n_join": 0.0001,
+          "est_has_subplan": 0.0
+        }
+      },
+      "permutation_mis_de_cote": {
+        "type": "baisse du F1 macro sur les 6 gabarits, 10 répétitions (mesure seulement, aucun choix ne s'en sert)",
+        "valeurs": {
+          "est_func_in_filter": 0.2498,
+          "est_plan_rows": 0.208,
+          "est_n_seq_scan": 0.1903,
+          "est_max_seq_scan_cost_share": 0.1297,
+          "est_max_sort_bytes": 0.0946,
+          "est_total_cost": 0.0568,
+          "est_n_nodes": 0.0474,
+          "est_n_hash_merge_join": 0.0345,
+          "est_n_index_scan": 0.0186,
+          "est_max_nl_outer_rows": 0.0047,
+          "est_has_subplan": 0.0,
+          "est_n_join": 0.0,
+          "est_n_nested_loop": 0.0,
+          "est_max_depth": -0.0002,
+          "est_n_sort": -0.002
+        }
+      }
+    }
+  },
+  "regles": {
+    "description": "rules.diagnose (T4), seuils fixés à la main, aucun apprentissage",
+    "validation_croisee": {
+      "n": 2573,
+      "f1_macro": 0.7154,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.7274,
+        "SF 1": 0.7073
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.7435,
+        "tri_disque": 1.0,
+        "jointure_inadaptee": 0.8194,
+        "mauvaise_estimation": 0.0769,
+        "fonction_colonne": 1.0,
+        "saine": 0.6526
+      },
+      "exactitude": 0.7606
+    },
+    "gabarits_mis_de_cote": {
+      "n": 815,
+      "f1_macro": 0.7063,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.6702,
+        "SF 1": 0.7408
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.7579,
+        "tri_disque": 1.0,
+        "jointure_inadaptee": 0.7179,
+        "mauvaise_estimation": 0.0,
+        "fonction_colonne": 1.0,
+        "saine": 0.7619
+      },
+      "exactitude": 0.7755,
+      "par_gabarit": {
+        "t05": {
+          "n": 172,
+          "classes": [
+            "index_manquant",
+            "tri_disque",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.7212,
+          "exactitude": 0.8488
+        },
+        "t11": {
+          "n": 95,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.5616,
+          "exactitude": 0.6947
+        },
+        "t14": {
+          "n": 112,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.6345,
+          "exactitude": 0.6964
+        },
+        "t19": {
+          "n": 236,
+          "classes": [
+            "index_manquant",
+            "jointure_inadaptee",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.6341,
+          "exactitude": 0.7458
+        },
+        "t21": {
+          "n": 122,
+          "classes": [
+            "tri_disque",
+            "mauvaise_estimation",
+            "saine"
+          ],
+          "f1_macro": 0.6667,
+          "exactitude": 0.7213
+        },
+        "t23": {
+          "n": 78,
+          "classes": [
+            "index_manquant",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        }
+      },
+      "confusion": {
+        "lignes_vraies_colonnes_predites": [
+          "index_manquant",
+          "tri_disque",
+          "jointure_inadaptee",
+          "mauvaise_estimation",
+          "fonction_colonne",
+          "saine"
+        ],
+        "matrice": [
+          [
+            108,
+            0,
+            0,
+            0,
+            0,
+            12
+          ],
+          [
+            0,
+            136,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            26,
+            0,
+            98,
+            0,
+            0,
+            0
+          ],
+          [
+            31,
+            0,
+            51,
+            0,
+            0,
+            63
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            170,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            120
+          ]
+        ]
+      }
+    }
+  },
+  "regles_est": {
+    "description": "rules.diagnose (T4), seuils fixés à la main, aucun apprentissage ; ne reçoit que les est_* (plan non exécuté)",
+    "validation_croisee": {
+      "n": 2573,
+      "f1_macro": 0.3553,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.3606,
+        "SF 1": 0.3504
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.6511,
+        "tri_disque": 0.0,
+        "jointure_inadaptee": 0.0,
+        "mauvaise_estimation": 0.0,
+        "fonction_colonne": 1.0,
+        "saine": 0.4809
+      },
+      "exactitude": 0.4881
+    },
+    "gabarits_mis_de_cote": {
+      "n": 815,
+      "f1_macro": 0.3333,
+      "f1_macro_par_echelle": {
+        "SF 0.1": 0.3376,
+        "SF 1": 0.3294
+      },
+      "f1_par_classe": {
+        "index_manquant": 0.566,
+        "tri_disque": 0.0,
+        "jointure_inadaptee": 0.0,
+        "mauvaise_estimation": 0.0,
+        "fonction_colonne": 1.0,
+        "saine": 0.4338
+      },
+      "exactitude": 0.4785,
+      "par_gabarit": {
+        "t05": {
+          "n": 172,
+          "classes": [
+            "index_manquant",
+            "tri_disque",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.3984,
+          "exactitude": 0.4535
+        },
+        "t11": {
+          "n": 95,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.6754,
+          "exactitude": 0.8211
+        },
+        "t14": {
+          "n": 112,
+          "classes": [
+            "index_manquant",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.6351,
+          "exactitude": 0.6964
+        },
+        "t19": {
+          "n": 236,
+          "classes": [
+            "index_manquant",
+            "jointure_inadaptee",
+            "mauvaise_estimation",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 0.4404,
+          "exactitude": 0.3305
+        },
+        "t21": {
+          "n": 122,
+          "classes": [
+            "tri_disque",
+            "mauvaise_estimation",
+            "saine"
+          ],
+          "f1_macro": 0.0,
+          "exactitude": 0.0
+        },
+        "t23": {
+          "n": 78,
+          "classes": [
+            "index_manquant",
+            "fonction_colonne",
+            "saine"
+          ],
+          "f1_macro": 1.0,
+          "exactitude": 1.0
+        }
+      },
+      "confusion": {
+        "lignes_vraies_colonnes_predites": [
+          "index_manquant",
+          "tri_disque",
+          "jointure_inadaptee",
+          "mauvaise_estimation",
+          "fonction_colonne",
+          "saine"
+        ],
+        "matrice": [
+          [
+            120,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            130,
+            0,
+            0,
+            0,
+            0,
+            6
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            124
+          ],
+          [
+            34,
+            0,
+            0,
+            0,
+            0,
+            111
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            170,
+            0
+          ],
+          [
+            20,
+            0,
+            0,
+            0,
+            0,
+            100
+          ]
+        ]
+      }
+    }
+  },
+  "objectif_L1": {
+    "indicateur": "F1 macro de M1 sur les 6 gabarits mis de côté",
+    "seuil": 0.85,
+    "m1": 0.9326,
+    "regles": 0.7063,
+    "atteint_seuil": true,
+    "superieur_aux_regles": true,
+    "m1_est": 0.7749,
+    "note_m1_est": "aucun seuil fixé par L1 pour M1-est : valeur rapportée seulement"
+  }
+}
