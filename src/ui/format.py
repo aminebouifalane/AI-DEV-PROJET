@@ -5,6 +5,7 @@ Streamlit). Les libellés des causes et des caractéristiques viennent des gabar
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,6 +25,7 @@ COULEURS = {
 }
 STATUT_PROPOSE = "Proposé"
 STATUT_REJETE = "Rejeté (< 20 %)"
+HORS_DOMAINE_M2 = "— (hors domaine de M2)"
 
 
 def md(texte: str) -> str:
@@ -31,6 +33,27 @@ def md(texte: str) -> str:
     for c in "\\`*_[]<>#|$~":
         texte = texte.replace(c, "\\" + c)
     return texte
+
+
+def sql_extrait(sql: str, n: int = 70) -> str:
+    """Extrait SQL sur une ligne, en span de code Markdown. Dans un span de code, les barres
+    obliques ne sont pas des échappements (elles s'afficheraient) : on n'échappe donc rien et
+    on retire seulement les accents graves, qui fermeraient le span."""
+    extrait = " ".join(sql.split())[:n].replace("`", "'")
+    return f"`{extrait}`" if extrait else ""
+
+
+def motif_non_fiable(avertissement: str | None) -> str:
+    """Motif court de « estimation non fiable » : sans le préfixe de l'API qui répète
+    « estimation non fiable » ni les références internes (« PR #52 »)."""
+    texte = (avertissement or "").strip()
+    if "non fiable :" in texte:
+        texte = texte.split("non fiable :", 1)[1].strip()
+    texte = re.sub(r",?\s*PR #\d+", "", texte).strip()
+    if not texte:
+        return "requête hors du domaine appris par M3."
+    texte = texte[0].upper() + texte[1:]
+    return texte if texte.endswith(".") else texte + "."
 
 
 def cause_fr(cause: str | None) -> str:
@@ -129,7 +152,8 @@ def temps_mesure_ms(plan: list | dict) -> float | None:
 
 
 def tableau_candidats(reco: dict | None) -> list[dict]:
-    """Index vérifiés par HypoPG, avec le statut de L3 (proposé si gain vérifié > 20 %)."""
+    """Index vérifiés par HypoPG, avec le statut de L3 (proposé si gain vérifié > 20 %).
+    Nombres au format français (texte : 672 597 ; 34,8)."""
     if not reco:
         return []
     proposes = {p["ddl"] for p in reco.get("proposes", [])}
@@ -139,10 +163,10 @@ def tableau_candidats(reco: dict | None) -> list[dict]:
         rows.append(
             {
                 "Index": v["ddl"],
-                "Gain prédit M2 (%)": round(m2, 1) if m2 is not None else None,
-                "Gain vérifié HypoPG (%)": round(v["gain_pct"], 1),
-                "Coût avant": round(v["cout_avant"]),
-                "Coût après": round(v["cout_apres"]),
+                "Gain prédit M2 (%)": fr(m2, 1) if m2 is not None else HORS_DOMAINE_M2,
+                "Gain vérifié HypoPG (%)": fr(v["gain_pct"], 1),
+                "Coût avant": fr(v["cout_avant"]),
+                "Coût après": fr(v["cout_apres"]),
                 "Statut": STATUT_PROPOSE if v["ddl"] in proposes else STATUT_REJETE,
                 "Origine": "hors domaine de M2" if v.get("origine") == "hors_domaine"
                 else "3 meilleurs de M2",

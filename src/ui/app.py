@@ -29,7 +29,9 @@ from src.ui.format import (  # noqa: E402
     etiquette,
     md,
     metriques_modeles,
+    motif_non_fiable,
     plan_markdown,
+    sql_extrait,
     tableau_candidats,
     temps_mesure_ms,
 )
@@ -38,6 +40,7 @@ PAGES = ("Requêtes lentes", "Estimation", "Modèles")
 BASES = ("tpch", "tpch_sf01")
 SANS_EXECUTION = "cause estimée sans exécution"
 NON_FIABLE = "Estimation non fiable"
+ALERTE_NON_EVALUABLE = "Alerte de lenteur non évaluable : estimation non fiable."
 AVERTISSEMENT_INDEX = (
     "À appliquer par un humain, de préférence avec `CREATE INDEX CONCURRENTLY`. Le gain affiché "
     "est un gain de coût estimé par l'optimiseur, pas un gain de temps garanti."
@@ -103,7 +106,7 @@ def ecran_e1(db: str) -> None:
         c = st.columns(largeurs)
         c[0].write(i)
         nom = f"**{r['query_name']}** · " if r.get("query_name") else ""
-        c[1].markdown(nom + f"`{md(' '.join(r['query'].split())[:70])}`")
+        c[1].markdown(nom + sql_extrait(r["query"]))
         c[2].write(fr(r["calls"]))
         c[3].write(fr(r["mean_exec_time"], 1))
         c[4].write(fr(r["total_exec_time"] / 1000, 1))
@@ -233,8 +236,9 @@ def ecran_e3(db: str) -> None:
 
 
 def afficher_estimation(res: dict) -> None:
-    if not res["fiable"]:
-        st.warning(f"**{NON_FIABLE}** : {res.get('avertissement') or 'hors domaine appris'}")
+    fiable = res["fiable"]
+    if not fiable:
+        st.warning(f"**{NON_FIABLE}** : {motif_non_fiable(res.get('avertissement'))}")
     a, b = st.columns(2)
     a.metric("Temps estimé (M3)", f"environ {duree(res['temps_ms'])}")
     b.metric("Fourchette (≈ 80 %)", f"{duree(res['bas_ms'])} à {duree(res['haut_ms'])}")
@@ -246,6 +250,10 @@ def afficher_estimation(res: dict) -> None:
             f"{SANS_EXECUTION}) : {cause_fr(alerte['cause_probable'])} "
             f"(confiance {pct(alerte['confiance'])})"
         )
+    elif not fiable:
+        # Jamais de message rassurant sur une estimation non fiable (Q17 : estimée sous le
+        # seuil, mesurée à 16,6 s) : la borne haute ne permet pas de conclure.
+        st.warning(f"**{ALERTE_NON_EVALUABLE}**")
     else:
         st.success(f"Pas d'alerte de lenteur : borne haute ≤ {fr(res['slow_ms'] / 1000)} s.")
     st.markdown(

@@ -15,7 +15,16 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.ui.client import ApiError
-from src.ui.format import STATUT_PROPOSE, STATUT_REJETE, lignes_plan, metriques_modeles
+from src.ui.format import (
+    HORS_DOMAINE_M2,
+    STATUT_PROPOSE,
+    STATUT_REJETE,
+    lignes_plan,
+    metriques_modeles,
+    motif_non_fiable,
+    sql_extrait,
+    tableau_candidats,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = str(ROOT / "src" / "ui" / "app.py")
@@ -32,7 +41,7 @@ SLOW = {
          "calls": 3, "total_exec_time": 12.0, "mean_exec_time": 4.0, "part_temps_total": 0.01,
          "cause_estimee": None, "confiance": None,
          "libelle": "EXPLAIN impossible : there is no parameter $1"},
-        {"queryid": Q18_ID, "query": "select c_name, c_custkey from customer, orders",
+        {"queryid": Q18_ID, "query": "select c_name, count(*) from customer, orders",
          "query_name": "q18", "calls": 5, "total_exec_time": 180_000.0,
          "mean_exec_time": 36_000.0, "part_temps_total": 0.38,
          "cause_estimee": "jointure_inadaptee", "confiance": 0.93,
@@ -63,8 +72,9 @@ def estimation(fiable=True, haut_ms=3_246.0, alerte=False):
                          "cause_probable": "index_manquant", "confiance": 0.8,
                          "modele": "M1-est"} if alerte else None,
         "fiable": fiable,
-        "avertissement": None if fiable else
-        "hors domaine appris, estimation non fiable : le plan contient une sous-requête (SubPlan)",
+        "avertissement": None if fiable else  # texte réel de l'API (T11)
+        "hors domaine appris, estimation non fiable : le plan contient une sous-requête (SubPlan), "
+        "absente des plans d'entraînement de M3 (sous-estimation mesurée jusqu'à 34 fois, PR #52)",
         "cause_estimee": {"modele": "M1-est", "libelle_modele": "cause estimée sans exécution",
                           "cause": "index_manquant", "confiance": 0.8, "decisives": []},
         "resume_plan": {"mode": "EXPLAIN", "cout_total": 12345.6, "lignes_estimees": 1.0,
@@ -130,6 +140,21 @@ def test_e1_tableau_causes_et_mention_sans_execution():
     # tri par part du temps total décroissante : Q18 en premier
     assert [b.key for b in at.button if b.label == "Analyser"][0] == f"analyser_{Q18_ID}"
     assert fake.appels == [("slow", "tpch", 10, False)]
+
+
+def test_e1_extrait_sql_sans_barres_obliques_parasites():
+    at = lancer(FakeClient())
+    t = textes(at)
+    assert "`select c_name, count(*) from customer, orders`" in t
+    extraits = [m.value for m in at.markdown if "from customer" in m.value]
+    assert extraits == ["**q18** · `select c_name, count(*) from customer, orders`"]
+    assert "\\" not in extraits[0]  # barre oblique visible dans un span de code
+
+
+def test_sql_extrait_span_de_code():
+    assert sql_extrait("select  c_name,\n count(*)  from t") == "`select c_name, count(*) from t`"
+    assert sql_extrait("select `x` from t") == "`select 'x' from t`"  # ne ferme pas le span
+    assert sql_extrait("x" * 100) == "`" + "x" * 70 + "`"
 
 
 def test_e1_rafraichir_et_cache_de_l_interface():
@@ -210,12 +235,51 @@ def test_e3_estimation_non_fiable_affichee():
     assert not at.exception
     assert fake.appels[-1] == ("estimate", "SELECT 1", "tpch_sf01")
     t = textes(at)
-    assert "**Estimation non fiable** : hors domaine appris" in t
     assert at.metric[0].value == "environ 1,2 s"
     assert at.metric[1].value == "447 ms à 3,2 s"
     assert "Requête non exécutée" in t and "machine d'entraînement" in t
     assert "**Cause estimée sans exécution** (M1-est)" in t
-    assert "Pas d'alerte de lenteur" in t
+
+
+def test_e3_non_fiable_jamais_d_encadre_vert():
+    """Cas Q17 : estimation non fiable, borne haute sous le seuil, mais 16,6 s mesurées.
+    Aucun message rassurant : alerte « non évaluable » en orange (st.warning)."""
+    at = _e3(lancer(FakeClient(est=estimation(fiable=False))), "SELECT 1")
+    assert not at.exception
+    assert not at.success
+    assert "Pas d'alerte de lenteur" not in textes(at)
+    avert = [w.value for w in at.warning]
+    assert "**Alerte de lenteur non évaluable : estimation non fiable.**" in avert
+
+
+def test_e3_message_non_fiable_simplifie():
+    at = _e3(lancer(FakeClient(est=estimation(fiable=False))), "SELECT 1")
+    message = next(w.value for w in at.warning if w.value.startswith("**Estimation non fiable**"))
+    assert message == (
+        "**Estimation non fiable** : Le plan contient une sous-requête (SubPlan), absente des "
+        "plans d'entraînement de M3 (sous-estimation mesurée jusqu'à 34 fois)."
+    )
+    assert "PR #" not in textes(at)
+    assert motif_non_fiable(None) == "requête hors du domaine appris par M3."
+
+
+def test_e3_fiable_sans_alerte_encadre_vert():
+    at = _e3(lancer(FakeClient(est=estimation(fiable=True))), "SELECT 1")
+    assert "Pas d'alerte de lenteur : borne haute ≤ 30 s." in at.success[0].value
+    assert "non évaluable" not in textes(at)
+
+
+def test_e2_candidats_format_francais_et_hors_domaine_m2():
+    reco = copy.deepcopy(T10_Q18["recommandation"])
+    reco["verifies"][0] |= {"gain_predit_m2": None, "origine": "hors_domaine"}
+    lignes = tableau_candidats(reco)
+    assert lignes[0]["Gain prédit M2 (%)"] == HORS_DOMAINE_M2
+    assert lignes[0]["Origine"] == "hors domaine de M2"
+    assert lignes[0]["Coût avant"] == "672 597"
+    assert lignes[1]["Gain prédit M2 (%)"] == "30,0"
+    assert lignes[1]["Gain vérifié HypoPG (%)"] == "0,0"
+    assert all("None" not in str(v) for ligne in lignes for v in ligne.values())
+    assert tableau_candidats(T10_Q18["recommandation"])[0]["Gain prédit M2 (%)"] == "34,8"
 
 
 def test_e3_alerte_lente_avec_cause_probable():
