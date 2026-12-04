@@ -169,9 +169,8 @@
     "gain_temps_reel_median": {
       "indicateur": "gain de temps réel médian après création des index proposés (L1 1.9)",
       "seuil_pct": 50.0,
-      "valeur": null,
-      "atteint": null,
-      "a_mesurer_par": "T16 (création réelle des index, hors de l'agent)",
+      "valeur": 91.8,
+      "atteint": true,
       "index_proposes_sur_les_cas_lents": [
         {
           "id": "q17",
@@ -221,7 +220,13 @@
           "ddl": "CREATE INDEX ON customer (c_custkey, c_nationkey);",
           "gain_hypopg_pct": 32.3
         }
-      ]
+      ],
+      "definition": "médiane sur les 4 cas lents avec proposition, premier index de l'agent",
+      "cas": 4,
+      "complement_8_index_pct": 82.8,
+      "mesure_par": "T16 (scripts/real_gains.py, création réelle hors de l'agent)",
+      "source": "results/real_gains.json",
+      "sha256": "c30073a8c424a3c2c4cb8caa17836172f73b0295208c9d7098460e9d02fe53df"
     },
     "modifications_de_structure": {
       "indicateur": "modifications de structure exécutées par l'agent (L1 1.9)",

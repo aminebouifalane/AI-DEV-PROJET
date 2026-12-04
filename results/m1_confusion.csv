@@ -1,0 +1,110 @@
+# extrait de results/m1_metrics.json (sha256 422581fa7cf7cd7e0d7642aea0c05aac6722bf570acc7e9debbe4bc4d138aa0d), gabarits mis de côté
+methode,vraie,predite,n
+M1,index_manquant,index_manquant,96
+M1,index_manquant,tri_disque,0
+M1,index_manquant,jointure_inadaptee,24
+M1,index_manquant,mauvaise_estimation,0
+M1,index_manquant,fonction_colonne,0
+M1,index_manquant,saine,0
+M1,tri_disque,index_manquant,0
+M1,tri_disque,tri_disque,136
+M1,tri_disque,jointure_inadaptee,0
+M1,tri_disque,mauvaise_estimation,0
+M1,tri_disque,fonction_colonne,0
+M1,tri_disque,saine,0
+M1,jointure_inadaptee,index_manquant,0
+M1,jointure_inadaptee,tri_disque,0
+M1,jointure_inadaptee,jointure_inadaptee,124
+M1,jointure_inadaptee,mauvaise_estimation,0
+M1,jointure_inadaptee,fonction_colonne,0
+M1,jointure_inadaptee,saine,0
+M1,mauvaise_estimation,index_manquant,0
+M1,mauvaise_estimation,tri_disque,0
+M1,mauvaise_estimation,jointure_inadaptee,0
+M1,mauvaise_estimation,mauvaise_estimation,145
+M1,mauvaise_estimation,fonction_colonne,0
+M1,mauvaise_estimation,saine,0
+M1,fonction_colonne,index_manquant,0
+M1,fonction_colonne,tri_disque,0
+M1,fonction_colonne,jointure_inadaptee,8
+M1,fonction_colonne,mauvaise_estimation,0
+M1,fonction_colonne,fonction_colonne,162
+M1,fonction_colonne,saine,0
+M1,saine,index_manquant,0
+M1,saine,tri_disque,0
+M1,saine,jointure_inadaptee,10
+M1,saine,mauvaise_estimation,10
+M1,saine,fonction_colonne,0
+M1,saine,saine,100
+M1-est,index_manquant,index_manquant,88
+M1-est,index_manquant,tri_disque,0
+M1-est,index_manquant,jointure_inadaptee,24
+M1-est,index_manquant,mauvaise_estimation,0
+M1-est,index_manquant,fonction_colonne,0
+M1-est,index_manquant,saine,8
+M1-est,tri_disque,index_manquant,49
+M1-est,tri_disque,tri_disque,83
+M1-est,tri_disque,jointure_inadaptee,0
+M1-est,tri_disque,mauvaise_estimation,1
+M1-est,tri_disque,fonction_colonne,0
+M1-est,tri_disque,saine,3
+M1-est,jointure_inadaptee,index_manquant,0
+M1-est,jointure_inadaptee,tri_disque,0
+M1-est,jointure_inadaptee,jointure_inadaptee,124
+M1-est,jointure_inadaptee,mauvaise_estimation,0
+M1-est,jointure_inadaptee,fonction_colonne,0
+M1-est,jointure_inadaptee,saine,0
+M1-est,mauvaise_estimation,index_manquant,34
+M1-est,mauvaise_estimation,tri_disque,0
+M1-est,mauvaise_estimation,jointure_inadaptee,0
+M1-est,mauvaise_estimation,mauvaise_estimation,99
+M1-est,mauvaise_estimation,fonction_colonne,0
+M1-est,mauvaise_estimation,saine,12
+M1-est,fonction_colonne,index_manquant,0
+M1-est,fonction_colonne,tri_disque,0
+M1-est,fonction_colonne,jointure_inadaptee,0
+M1-est,fonction_colonne,mauvaise_estimation,0
+M1-est,fonction_colonne,fonction_colonne,170
+M1-est,fonction_colonne,saine,0
+M1-est,saine,index_manquant,0
+M1-est,saine,tri_disque,23
+M1-est,saine,jointure_inadaptee,0
+M1-est,saine,mauvaise_estimation,20
+M1-est,saine,fonction_colonne,0
+M1-est,saine,saine,77
+règles T4,index_manquant,index_manquant,108
+règles T4,index_manquant,tri_disque,0
+règles T4,index_manquant,jointure_inadaptee,0
+règles T4,index_manquant,mauvaise_estimation,0
+règles T4,index_manquant,fonction_colonne,0
+règles T4,index_manquant,saine,12
+règles T4,tri_disque,index_manquant,0
+règles T4,tri_disque,tri_disque,136
+règles T4,tri_disque,jointure_inadaptee,0
+règles T4,tri_disque,mauvaise_estimation,0
+règles T4,tri_disque,fonction_colonne,0
+règles T4,tri_disque,saine,0
+règles T4,jointure_inadaptee,index_manquant,26
+règles T4,jointure_inadaptee,tri_disque,0
+règles T4,jointure_inadaptee,jointure_inadaptee,98
+règles T4,jointure_inadaptee,mauvaise_estimation,0
+règles T4,jointure_inadaptee,fonction_colonne,0
+règles T4,jointure_inadaptee,saine,0
+règles T4,mauvaise_estimation,index_manquant,31
+règles T4,mauvaise_estimation,tri_disque,0
+règles T4,mauvaise_estimation,jointure_inadaptee,51
+règles T4,mauvaise_estimation,mauvaise_estimation,0
+règles T4,mauvaise_estimation,fonction_colonne,0
+règles T4,mauvaise_estimation,saine,63
+règles T4,fonction_colonne,index_manquant,0
+règles T4,fonction_colonne,tri_disque,0
+règles T4,fonction_colonne,jointure_inadaptee,0
+règles T4,fonction_colonne,mauvaise_estimation,0
+règles T4,fonction_colonne,fonction_colonne,170
+règles T4,fonction_colonne,saine,0
+règles T4,saine,index_manquant,0
+règles T4,saine,tri_disque,0
+règles T4,saine,jointure_inadaptee,0
+règles T4,saine,mauvaise_estimation,0
+règles T4,saine,fonction_colonne,0
+règles T4,saine,saine,120
