@@ -94,6 +94,18 @@ docker compose up -d db
 Dans `.env`, gardez `127.0.0.1` et non `localhost` dans `DB_URL` : sous Windows, `localhost` fait perdre environ 2 s
 par connexion (PR #54).
 
+## Démonstration et diaporama
+
+- Scénario minuté et plans B : [`docs/demo.md`](docs/demo.md). Avant la démo :
+  `.venv/Scripts/python scripts/check_demo.py` (base healthy, autres conteneurs arrêtés, `.env` en `127.0.0.1`, ports
+  8000 et 8501 libres, seules les clés primaires, Q18 dans E1). Le script n'arrête et ne modifie rien.
+- Diaporama : [`docs/diaporama.md`](docs/diaporama.md), au format [Marp](https://marp.app/). Export en PDF (Node.js
+  requis) :
+
+```bash
+npx @marp-team/marp-cli docs/diaporama.md --pdf
+```
+
 ## Lancer les tests
 
 ```bash
@@ -125,7 +137,7 @@ réelles ne tournent qu'en local.
 | :--- | :--- | :--- |
 | 1 | Dossier de lancement, base chargée, prototype en script | Remise (étiquette `semaine1-remis`) |
 | 2 à 4 | D1, D2, M1, M1-est, M2, M3, agent, API, interface, Docker, CI, évaluation | Réalisées du 2 au 4 décembre 2026 (T5 à T16, PR #46 à #58) |
-| – | Démonstration (T17), puis gel du code | À venir : étiquette `v1.0` posée après T17 |
+| – | Démonstration (T17), puis gel du code | Scénario et diaporama prêts (`docs/demo.md`, `docs/diaporama.md`) ; étiquette `v1.0` posée après T17 |
 
 ## Données
 
