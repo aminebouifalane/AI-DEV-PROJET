@@ -1,6 +1,12 @@
 """T8 : extraction des index candidats (src/candidates.py), sans base de données."""
 
-from src.candidates import Candidate, candidates, covered_by_pk, extract_columns
+from src.candidates import (
+    Candidate,
+    aggregate_candidates,
+    candidates,
+    covered_by_pk,
+    extract_columns,
+)
 
 
 def _cols(sql):
@@ -85,3 +91,57 @@ def test_composes_dans_les_deux_ordres_et_petites_tables_ecartees():
         ("customer", ("c_mktsegment", "c_nationkey"), "where"),
         ("customer", ("c_nationkey", "c_mktsegment"), "join"),
     }
+
+
+# --- T10 : famille « clé de GROUP BY + colonne agrégée » (hors du domaine de M2) -------------
+
+Q18 = (
+    "select c_name, c_custkey, o_orderkey, o_orderdate, o_totalprice, sum(l_quantity) "
+    "from customer, orders, lineitem where o_orderkey in (select l_orderkey from lineitem "
+    "group by l_orderkey having sum(l_quantity) > 300) and c_custkey = o_custkey "
+    "and o_orderkey = l_orderkey group by c_name, c_custkey, o_orderkey, o_orderdate, "
+    "o_totalprice order by o_totalprice desc, o_orderdate limit 100"
+)
+
+
+def test_q18_famille_agregat_et_d2_inchange():
+    assert [(c.table, c.columns, c.position) for c in aggregate_candidates(Q18)] == [
+        ("lineitem", ("l_orderkey", "l_quantity"), "group_by")
+    ]
+    # candidates() (D2) ne change pas : il ne produit toujours aucun candidat sur lineitem.
+    assert all(c.table == "orders" for c in candidates(Q18)) and len(candidates(Q18)) == 15
+
+
+def test_agregat_meme_table_meme_portee_seulement():
+    sql = (
+        "select o_custkey, sum(o_totalprice) from orders "
+        "where o_orderkey in (select l_orderkey from lineitem group by l_orderkey "
+        "having max(l_tax) > 0) group by o_custkey"
+    )
+    got = {(c.table, c.columns) for c in aggregate_candidates(sql)}
+    assert got == {("orders", ("o_custkey", "o_totalprice")), ("lineitem", ("l_orderkey", "l_tax"))}
+
+
+def test_agregat_exclusions():
+    # Préfixe de clé primaire, petite table, doublon d'un candidat de candidates().
+    assert (
+        aggregate_candidates(
+            "select l_orderkey, count(l_linenumber) from lineitem group by l_orderkey"
+        )
+        == []
+    )
+    assert (
+        aggregate_candidates(
+            "select n_regionkey, count(n_nationkey) from nation group by n_regionkey"
+        )
+        == []
+    )
+    sql = "select l_suppkey, sum(l_tax) from lineitem where l_tax > 0 group by l_suppkey"
+    standard = {(c.table, c.columns) for c in candidates(sql)}
+    assert ("lineitem", ("l_suppkey", "l_tax")) not in standard
+    assert [c.columns for c in aggregate_candidates(sql)] == [("l_suppkey", "l_tax")]
+    sql2 = (
+        "select l_suppkey, sum(l_tax) from lineitem where l_suppkey > 0 and l_tax > 0 "
+        "group by l_suppkey"
+    )
+    assert aggregate_candidates(sql2) == []  # (l_suppkey, l_tax) déjà produit par candidates()

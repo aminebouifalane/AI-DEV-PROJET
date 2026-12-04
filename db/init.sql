@@ -25,6 +25,10 @@ GRANT pg_read_all_data, pg_read_all_stats TO readonly_user;
 ALTER ROLE readonly_user SET default_transaction_read_only = on;
 ALTER ROLE readonly_user SET statement_timeout = '120s';
 ALTER ROLE readonly_user SET idle_in_transaction_session_timeout = '60s';
+-- T10 : les requêtes de l'agent (EXPLAIN ANALYZE, HypoPG, lecture du classement) n'entrent pas
+-- dans pg_stat_statements, sinon elles fausseraient le classement qu'il lit. La charge tourne en
+-- postgres et reste suivie. Base déjà créée : même commande, une fois, avec DB_ADMIN_URL.
+ALTER ROLE readonly_user SET pg_stat_statements.track = 'none';
 
 -- 3. Base « postgres » : aucune table temporaire pour les rôles ordinaires ---------------
 REVOKE TEMPORARY ON DATABASE postgres FROM PUBLIC;
