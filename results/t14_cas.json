@@ -1,0 +1,1069 @@
+[
+  {
+    "id": "q17",
+    "groupe": "lent",
+    "base": "tpch_sf01",
+    "cause_attendue": "index_manquant",
+    "index_attendu": {
+      "table": "lineitem",
+      "colonnes": [
+        "l_partkey"
+      ]
+    },
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9729797744754921,
+    "cause_regles": "index_manquant",
+    "hors_domaine": "plan avec sous-requête (SubPlan), absente des 3 388 plans d'entraînement : confiance du modèle non fiable",
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_quantity, l_partkey);",
+        "gain_pct": 25.78068892444304,
+        "origine": "m2_top3",
+        "gain_predit_m2": 19.210901626747813
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_quantity);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 3.393382499701607
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_quantity);",
+        "gain_pct": 99.19690931049495,
+        "origine": "m2_top3",
+        "gain_predit_m2": 3.2059034857494866
+      }
+    ],
+    "proposes": [
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_partkey",
+          "l_quantity"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_quantity);",
+        "gain_pct": 99.19690931049495,
+        "origine": "m2_top3"
+      },
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_quantity",
+          "l_partkey"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_quantity, l_partkey);",
+        "gain_pct": 25.78068892444304,
+        "origine": "m2_top3"
+      }
+    ],
+    "index_attendu_propose": true,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 38.3
+  },
+  {
+    "id": "q20",
+    "groupe": "lent",
+    "base": "tpch_sf01",
+    "cause_attendue": "index_manquant",
+    "index_attendu": {
+      "table": "lineitem",
+      "colonnes": [
+        "l_partkey"
+      ]
+    },
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9999850232856481,
+    "cause_regles": "index_manquant",
+    "hors_domaine": "plan avec sous-requête (SubPlan), absente des 3 388 plans d'entraînement : confiance du modèle non fiable",
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON supplier (s_suppkey, s_name);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 19.89401481395183
+      },
+      {
+        "ddl": "CREATE INDEX ON supplier (s_nationkey, s_name);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 19.08596844314211
+      },
+      {
+        "ddl": "CREATE INDEX ON part (p_name);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 7.075177416707202
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 44.5
+  },
+  {
+    "id": "q18",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "index_manquant",
+    "index_attendu": {
+      "table": "lineitem",
+      "colonnes": [
+        "l_orderkey",
+        "l_quantity"
+      ]
+    },
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9812133341675849,
+    "cause_regles": "saine",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_totalprice);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 34.79629508682398
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_orderdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 29.95194368956289
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_totalprice, o_orderdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 29.78000379570779
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_quantity);",
+        "gain_pct": 43.86619312294696,
+        "origine": "hors_domaine",
+        "gain_predit_m2": null
+      }
+    ],
+    "proposes": [
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_orderkey",
+          "l_quantity"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_quantity);",
+        "gain_pct": 43.86619312294696,
+        "origine": "hors_domaine"
+      }
+    ],
+    "index_attendu_propose": true,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 39.0
+  },
+  {
+    "id": "h01",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "index_manquant",
+    "index_attendu": {
+      "table": "orders",
+      "colonnes": [
+        "o_clerk"
+      ]
+    },
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "index_manquant",
+    "modele": "M1",
+    "confiance": 0.999980579242731,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON orders (o_clerk, o_orderdate);",
+        "gain_pct": 85.94631638347946,
+        "origine": "m2_top3",
+        "gain_predit_m2": 44.460138055275934
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_clerk);",
+        "gain_pct": 85.9577049906585,
+        "origine": "m2_top3",
+        "gain_predit_m2": 43.108990754243024
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_orderdate, o_clerk);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 2.7926303285460765
+      }
+    ],
+    "proposes": [
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_clerk"
+        ],
+        "ddl": "CREATE INDEX ON orders (o_clerk);",
+        "gain_pct": 85.9577049906585,
+        "origine": "m2_top3"
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_clerk",
+          "o_orderdate"
+        ],
+        "ddl": "CREATE INDEX ON orders (o_clerk, o_orderdate);",
+        "gain_pct": 85.94631638347946,
+        "origine": "m2_top3"
+      }
+    ],
+    "index_attendu_propose": true,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.3
+  },
+  {
+    "id": "h02",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "tri_disque",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "tri_disque",
+    "modele": "M1",
+    "confiance": 0.9999838930580349,
+    "cause_regles": "tri_disque",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON customer (c_phone);",
+        "gain_pct": 14.622935558315525,
+        "origine": "m2_top3",
+        "gain_predit_m2": 0.8512609247867572
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 1.0
+  },
+  {
+    "id": "h03",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "tri_disque",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "tri_disque",
+    "modele": "M1",
+    "confiance": 0.9999903443840346,
+    "cause_regles": "tri_disque",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON partsupp (ps_partkey, ps_supplycost);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 27.93326602918821
+      },
+      {
+        "ddl": "CREATE INDEX ON partsupp (ps_supplycost, ps_partkey);",
+        "gain_pct": 0.4451210656767716,
+        "origine": "m2_top3",
+        "gain_predit_m2": 22.673457739946024
+      },
+      {
+        "ddl": "CREATE INDEX ON partsupp (ps_supplycost);",
+        "gain_pct": 2.341395799522469,
+        "origine": "m2_top3",
+        "gain_predit_m2": -0.8037656976510568
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 5.3
+  },
+  {
+    "id": "h04",
+    "groupe": "lent",
+    "base": "tpch_sf01",
+    "cause_attendue": "jointure_inadaptee",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9990469838771586,
+    "cause_regles": "jointure_inadaptee",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON customer (c_custkey, c_nationkey);",
+        "gain_pct": 32.29722888095125,
+        "origine": "m2_top3",
+        "gain_predit_m2": 1.4157850612614367
+      },
+      {
+        "ddl": "CREATE INDEX ON customer (c_nationkey, c_custkey);",
+        "gain_pct": 70.53053209849263,
+        "origine": "m2_top3",
+        "gain_predit_m2": -2.8139764555039277
+      },
+      {
+        "ddl": "CREATE INDEX ON customer (c_nationkey);",
+        "gain_pct": 71.20184386966483,
+        "origine": "m2_top3",
+        "gain_predit_m2": -3.2169774151765522
+      }
+    ],
+    "proposes": [
+      {
+        "table": "customer",
+        "colonnes": [
+          "c_nationkey"
+        ],
+        "ddl": "CREATE INDEX ON customer (c_nationkey);",
+        "gain_pct": 71.20184386966483,
+        "origine": "m2_top3"
+      },
+      {
+        "table": "customer",
+        "colonnes": [
+          "c_nationkey",
+          "c_custkey"
+        ],
+        "ddl": "CREATE INDEX ON customer (c_nationkey, c_custkey);",
+        "gain_pct": 70.53053209849263,
+        "origine": "m2_top3"
+      },
+      {
+        "table": "customer",
+        "colonnes": [
+          "c_custkey",
+          "c_nationkey"
+        ],
+        "ddl": "CREATE INDEX ON customer (c_custkey, c_nationkey);",
+        "gain_pct": 32.29722888095125,
+        "origine": "m2_top3"
+      }
+    ],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.3
+  },
+  {
+    "id": "h05",
+    "groupe": "lent",
+    "base": "tpch_sf01",
+    "cause_attendue": "jointure_inadaptee",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.999971908177468,
+    "cause_regles": "jointure_inadaptee",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON customer (c_nationkey, c_acctbal);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 10.432018117000764
+      },
+      {
+        "ddl": "CREATE INDEX ON customer (c_acctbal, c_phone);",
+        "gain_pct": 0.504847808920615,
+        "origine": "m2_top3",
+        "gain_predit_m2": 6.814338757327723
+      },
+      {
+        "ddl": "CREATE INDEX ON customer (c_acctbal);",
+        "gain_pct": 0.5699737054192839,
+        "origine": "m2_top3",
+        "gain_predit_m2": 6.242359535514346
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.7
+  },
+  {
+    "id": "h06",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "mauvaise_estimation",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "index_manquant",
+    "modele": "M1",
+    "confiance": 0.9080230494238094,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON orders (o_orderstatus, o_orderdate);",
+        "gain_pct": 7.6715717692389624,
+        "origine": "m2_top3",
+        "gain_predit_m2": 76.75464042163703
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_orderdate, o_orderstatus);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 66.44149094304846
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_orderdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 20.44824303686958
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.8
+  },
+  {
+    "id": "h07",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "mauvaise_estimation",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "index_manquant",
+    "modele": "M1",
+    "confiance": 0.9999954870260745,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_linestatus, l_shipdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 68.62002803579088
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipdate, l_linestatus);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 61.15107783331552
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 21.345475831043558
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipmode, l_extendedprice);",
+        "gain_pct": 0.0,
+        "origine": "hors_domaine",
+        "gain_predit_m2": null
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 7.5
+  },
+  {
+    "id": "h08",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "fonction_colonne",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "fonction_colonne",
+    "modele": "M1",
+    "confiance": 0.9999972004323755,
+    "cause_regles": "fonction_colonne",
+    "hors_domaine": null,
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.8
+  },
+  {
+    "id": "h09",
+    "groupe": "lent",
+    "base": "tpch",
+    "cause_attendue": "fonction_colonne",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "fonction_colonne",
+    "modele": "M1",
+    "confiance": 0.999999233475511,
+    "cause_regles": "fonction_colonne",
+    "hors_domaine": null,
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 1.7
+  },
+  {
+    "id": "q01s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "mauvaise_estimation",
+    "modele": "M1",
+    "confiance": 0.5676599661132407,
+    "cause_regles": "saine",
+    "hors_domaine": null,
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 15.7
+  },
+  {
+    "id": "q04s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "saine",
+    "modele": "M1",
+    "confiance": 0.7792809744966199,
+    "cause_regles": "jointure_inadaptee",
+    "hors_domaine": null,
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 13.3
+  },
+  {
+    "id": "q05s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9999369980376682,
+    "cause_regles": "jointure_inadaptee",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_suppkey);",
+        "gain_pct": 5.373607552664626,
+        "origine": "m2_top3",
+        "gain_predit_m2": 10.635453157940617
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_custkey, o_orderdate);",
+        "gain_pct": 23.338702215588015,
+        "origine": "m2_top3",
+        "gain_predit_m2": 5.516690868756881
+      },
+      {
+        "ddl": "CREATE INDEX ON orders (o_custkey, o_orderkey);",
+        "gain_pct": 19.467857389327257,
+        "origine": "m2_top3",
+        "gain_predit_m2": 5.454545232078742
+      }
+    ],
+    "proposes": [
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_custkey",
+          "o_orderdate"
+        ],
+        "ddl": "CREATE INDEX ON orders (o_custkey, o_orderdate);",
+        "gain_pct": 23.338702215588015,
+        "origine": "m2_top3"
+      }
+    ],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 11.0
+  },
+  {
+    "id": "q06s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "mauvaise_estimation",
+    "modele": "M1",
+    "confiance": 0.553223284526752,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_discount, l_shipdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 77.5987829451231
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_quantity, l_shipdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 77.29290699415368
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_discount, l_quantity);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 70.85803876870357
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 7.9
+  },
+  {
+    "id": "q12s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9999798123822213,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipmode, l_receiptdate);",
+        "gain_pct": 3.5510096888926537,
+        "origine": "m2_top3",
+        "gain_predit_m2": 4.080050132185108
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipdate, l_orderkey);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 0.333954892265031
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_commitdate, l_orderkey);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 0.3089836474417405
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 5.5
+  },
+  {
+    "id": "q14s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9992530904273832,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_shipdate);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 89.08814754804423
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_partkey);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 86.45935700550208
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipdate, l_partkey);",
+        "gain_pct": 26.707878715338403,
+        "origine": "m2_top3",
+        "gain_predit_m2": 26.967575955473766
+      }
+    ],
+    "proposes": [
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_shipdate",
+          "l_partkey"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_shipdate, l_partkey);",
+        "gain_pct": 26.707878715338403,
+        "origine": "m2_top3"
+      }
+    ],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 2.5
+  },
+  {
+    "id": "q15s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "index_manquant",
+    "modele": "M1",
+    "confiance": 0.4230713013068015,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_shipdate);",
+        "gain_pct": 3.6054480829792186,
+        "origine": "m2_top3",
+        "gain_predit_m2": -0.00406901150096348
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_suppkey, l_discount);",
+        "gain_pct": 0.0,
+        "origine": "hors_domaine",
+        "gain_predit_m2": null
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_suppkey, l_extendedprice);",
+        "gain_pct": 0.0,
+        "origine": "hors_domaine",
+        "gain_predit_m2": null
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 1.6
+  },
+  {
+    "id": "q16s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "saine",
+    "modele": "M1",
+    "confiance": 0.9066503953987451,
+    "cause_regles": "saine",
+    "hors_domaine": "plan avec sous-requête (SubPlan), absente des 3 388 plans d'entraînement : confiance du modèle non fiable",
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 1.2
+  },
+  {
+    "id": "q19s1",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9903827358197569,
+    "cause_regles": "index_manquant",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_shipinstruct);",
+        "gain_pct": 91.73850092998227,
+        "origine": "m2_top3",
+        "gain_predit_m2": 74.33467036509755
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_shipmode);",
+        "gain_pct": 92.58728445329614,
+        "origine": "m2_top3",
+        "gain_predit_m2": 74.33467036509755
+      },
+      {
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_quantity);",
+        "gain_pct": 82.16018504842268,
+        "origine": "m2_top3",
+        "gain_predit_m2": 74.32100961340848
+      }
+    ],
+    "proposes": [
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_partkey",
+          "l_shipmode"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_shipmode);",
+        "gain_pct": 92.58728445329614,
+        "origine": "m2_top3"
+      },
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_partkey",
+          "l_shipinstruct"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_shipinstruct);",
+        "gain_pct": 91.73850092998227,
+        "origine": "m2_top3"
+      },
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_partkey",
+          "l_quantity"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_partkey, l_quantity);",
+        "gain_pct": 82.16018504842268,
+        "origine": "m2_top3"
+      }
+    ],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 1.5
+  },
+  {
+    "id": "h10",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "saine",
+    "modele": "M1",
+    "confiance": 0.9999998372865679,
+    "cause_regles": "saine",
+    "hors_domaine": null,
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.0
+  },
+  {
+    "id": "h11",
+    "groupe": "sain",
+    "base": "tpch",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "jointure_inadaptee",
+    "modele": "M1",
+    "confiance": 0.9998322385190734,
+    "cause_regles": "saine",
+    "hors_domaine": null,
+    "recherche_index": true,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [
+      {
+        "ddl": "CREATE INDEX ON supplier (s_nationkey);",
+        "gain_pct": 0.0,
+        "origine": "m2_top3",
+        "gain_predit_m2": 17.1709975508173
+      }
+    ],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.1
+  },
+  {
+    "id": "h12",
+    "groupe": "sain",
+    "base": "tpch_sf01",
+    "cause_attendue": "saine",
+    "index_attendu": null,
+    "role": "readonly_user",
+    "erreur": null,
+    "cause": "saine",
+    "modele": "M1",
+    "confiance": 0.9959624838732476,
+    "cause_regles": "saine",
+    "hors_domaine": null,
+    "recherche_index": false,
+    "plan": {
+      "mode": "EXPLAIN ANALYZE",
+      "execute": true,
+      "repli": null
+    },
+    "verifies": [],
+    "proposes": [],
+    "index_attendu_propose": false,
+    "index_hypothetiques_restants": 0,
+    "duree_s": 0.2
+  }
+]
