@@ -258,8 +258,10 @@ valeur.
 4. **Signal SubPlan dans l'API (T11).** Ajouté après les mesures de T15 sur Q17 et Q20 [PR #52, #54]. Il ne change aucun
    chiffre ; il remplace une estimation fausse par « estimation non fiable ».
 5. **Tolérance du contrôle des plans rejoués (T9).** Le contrôle bloquant (coût du plan rejoué contre `cost_before` de
-   D2) a une tolérance de 0,5 %, « décidée par le binôme » après avoir constaté des écarts [docstring de
-   `scripts/build_d2_features.py`]. Cause probable : `reltuples` de `customer`, `part` et `partsupp` est passé au nombre
+   D2) avait d'abord une tolérance **absolue de 0,01 sur le coût** (et non 0,01 %). Il a échoué sur **1 232 requêtes sur
+   2 808** [PR #50, commentaire du 4 décembre consigné après coup]. Après avoir vu ces échecs, le binôme a retenu une
+   tolérance **relative de 0,5 %**, avec un contrôle toujours bloquant ; le code a été commité directement avec 0,5 %
+   [même commentaire ; docstring de `scripts/build_d2_features.py`]. Cause probable : `reltuples` de `customer`, `part` et `partsupp` est passé au nombre
    exact de lignes, très probablement par les `CREATE INDEX` de T8 (hypothèse non prouvée). Écart maximal : 0,08 % à
    SF 0,1 et 0,458 % à SF 1 ; 0 requête au-delà de la tolérance [`results/d2_features_check.json` ; PR #50].
 6. **Choix fait sur les données d'entraînement seulement** (signalé pour être complet) : la liste des caractéristiques
