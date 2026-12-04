@@ -1,0 +1,14 @@
+cas,groupe,base,rang,principal,index,gain_hypopg_pct,temps_avant_ms,temps_apres_ms,gain_reel_pct,index_utilise,creation_s,statut
+q17,lent,tpch_sf01,1,True,"lineitem (l_partkey, l_quantity)",99.2,25419.522,1.954,100.0,True,2.56,ok
+q17,lent,tpch_sf01,2,False,"lineitem (l_quantity, l_partkey)",25.8,25419.522,5720.955,77.5,True,1.41,ok
+q18,lent,tpch,1,True,"lineitem (l_orderkey, l_quantity)",43.9,21252.681,2510.336,88.2,True,23.64,ok
+h01,lent,tpch,1,True,orders (o_clerk),86.0,63.294,2.821,95.5,True,4.69,ok
+h01,lent,tpch,2,False,"orders (o_clerk, o_orderdate)",85.9,63.294,1.991,96.9,True,4.56,ok
+h04,lent,tpch_sf01,1,True,customer (c_nationkey),71.2,34.39,7.909,77.0,True,0.04,ok
+h04,lent,tpch_sf01,2,False,"customer (c_nationkey, c_custkey)",70.5,34.39,8.276,75.9,True,0.03,ok
+h04,lent,tpch_sf01,3,False,"customer (c_custkey, c_nationkey)",32.3,34.39,11.769,65.8,True,0.03,ok
+q05s1,sain,tpch,1,True,"orders (o_custkey, o_orderdate)",23.3,528.87,323.518,38.8,True,1.15,ok
+q14s1,sain,tpch,1,True,"lineitem (l_shipdate, l_partkey)",26.7,611.238,292.707,52.1,True,8.12,ok
+q19s1,sain,tpch,1,True,"lineitem (l_partkey, l_shipmode)",92.6,883.42,69.461,92.1,True,11.77,ok
+q19s1,sain,tpch,2,False,"lineitem (l_partkey, l_shipinstruct)",91.7,883.42,72.061,91.8,True,14.34,ok
+q19s1,sain,tpch,3,False,"lineitem (l_partkey, l_quantity)",82.2,883.42,44.321,95.0,True,12.05,ok

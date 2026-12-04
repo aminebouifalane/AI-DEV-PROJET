@@ -13,5 +13,105 @@
     "session": "DB_ADMIN_URL, options de connexion pg_stat_statements.track = none et track_utility = off, statement_timeout = 120 s ; jamais l'agent",
     "controles": "avant et après : seules les clés primaires sont indexées dans tpch et tpch_sf01 ; relevé de reltuples / relpages (issue #51 : CREATE INDEX les met à jour sur place, DROP INDEX ne les rétablit pas)",
     "cas_sans_proposition": "les 8 autres cas lents n'ont aucune proposition : aucun gain mesurable, ils ne comptent pas dans la médiane ; q20 attendait lineitem (l_partkey), jamais proposé (absent du top 3 de M2), rapporté à part et non mesuré"
-  }
+  },
+  "resultats": {
+    "indicateur_principal": {
+      "cas": 4,
+      "valeur_pct": 91.8,
+      "objectif_pct": 50.0,
+      "atteint": true,
+      "detail": [
+        {
+          "cas": "q17",
+          "index": "lineitem (l_partkey, l_quantity)",
+          "gain_hypopg_pct": 99.2,
+          "gain_reel_pct": 100.0
+        },
+        {
+          "cas": "q18",
+          "index": "lineitem (l_orderkey, l_quantity)",
+          "gain_hypopg_pct": 43.9,
+          "gain_reel_pct": 88.2
+        },
+        {
+          "cas": "h01",
+          "index": "orders (o_clerk)",
+          "gain_hypopg_pct": 86.0,
+          "gain_reel_pct": 95.5
+        },
+        {
+          "cas": "h04",
+          "index": "customer (c_nationkey)",
+          "gain_hypopg_pct": 71.2,
+          "gain_reel_pct": 77.0
+        }
+      ]
+    },
+    "complement_index_lents": {
+      "index": 8,
+      "valeur_pct": 82.8
+    },
+    "complement_cas_sains": {
+      "index": 5,
+      "vrais_gains": 5,
+      "seuil_pct": 20.0,
+      "detail": [
+        {
+          "cas": "q05s1",
+          "index": "orders (o_custkey, o_orderdate)",
+          "gain_hypopg_pct": 23.3,
+          "gain_reel_pct": 38.8
+        },
+        {
+          "cas": "q14s1",
+          "index": "lineitem (l_shipdate, l_partkey)",
+          "gain_hypopg_pct": 26.7,
+          "gain_reel_pct": 52.1
+        },
+        {
+          "cas": "q19s1",
+          "index": "lineitem (l_partkey, l_shipmode)",
+          "gain_hypopg_pct": 92.6,
+          "gain_reel_pct": 92.1
+        },
+        {
+          "cas": "q19s1",
+          "index": "lineitem (l_partkey, l_shipinstruct)",
+          "gain_hypopg_pct": 91.7,
+          "gain_reel_pct": 91.8
+        },
+        {
+          "cas": "q19s1",
+          "index": "lineitem (l_partkey, l_quantity)",
+          "gain_hypopg_pct": 82.2,
+          "gain_reel_pct": 95.0
+        }
+      ]
+    },
+    "non_mesures": []
+  },
+  "q20": {
+    "index_attendu": "lineitem (l_partkey)",
+    "propose": false,
+    "raison": "absent du top 3 de M2 (supplier (s_suppkey, s_name), supplier (s_nationkey, s_name), part (p_name), tous à 0 % HypoPG) : jamais vérifié, aucune proposition ; non mesuré (hors indicateur)"
+  },
+  "controles": {
+    "index_hors_cles_primaires_avant": {
+      "tpch": [],
+      "tpch_sf01": []
+    },
+    "index_hors_cles_primaires_apres": {
+      "tpch": [],
+      "tpch_sf01": []
+    },
+    "base_remise_a_l_etat_initial_index": true,
+    "index_avant_apres_identiques": true,
+    "pg_stat_statements_identique": true,
+    "issue_51_pg_class_modifie": []
+  },
+  "source_t14": {
+    "fichier": "results/t14_cas.json",
+    "sha256": "98b713b57bbae356ef15ec6a469bc1b4f52302291dbbcf01a88d159342fc7b9b"
+  },
+  "duree_mesure_s": 346.9
 }

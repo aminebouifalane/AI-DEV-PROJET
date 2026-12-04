@@ -133,13 +133,16 @@ def test_structure_changes():
 
 
 def test_metrics_versionne_si_present():
-    """Après le passage : le gain réel reste null jusqu'à T16, le jeu de test n'a pas bougé."""
+    """Après le passage : gain réel rempli par T16 depuis real_gains.json, jeu de test inchangé."""
     path = ROOT / "results" / "metrics.json"
     if not path.exists():
         pytest.skip("results/metrics.json pas encore produit")
     m = json.loads(path.read_text(encoding="utf-8"))
     assert m["jeu_de_test"]["sha256_lf"] == ev.sha256_lf(ev.CASES)
     g = m["agent"]["gain_temps_reel_median"]
-    assert g["valeur"] is None and g["a_mesurer_par"].startswith("T16")
+    src = ROOT / g["source"]
+    assert g["source"] == "results/real_gains.json" and g["sha256"] == ev.sha256_lf(src)
+    principal = json.loads(src.read_text(encoding="utf-8"))["resultats"]["indicateur_principal"]
+    assert g["valeur"] == principal["valeur_pct"] and g["atteint"] == (g["valeur"] >= 50.0)
     assert m["agent"]["modifications_de_structure"]["valeur"] == 0
     assert m["agent"]["modifications_de_structure"]["role_de_l_agent"] == ["readonly_user"]

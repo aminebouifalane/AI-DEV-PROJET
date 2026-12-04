@@ -1,0 +1,27 @@
+# extrait de results/m1_metrics.json (sha256 422581fa7cf7cd7e0d7642aea0c05aac6722bf570acc7e9debbe4bc4d138aa0d), gabarits mis de côté
+variable,gain_normalise,permutation_baisse_f1
+est_func_in_filter,0.2328,0.2517
+act_sort_disk_kb,0.1865,0.2659
+est_n_seq_scan,0.1531,0.1805
+act_root_est_error,0.0894,0.1237
+est_max_seq_scan_cost_share,0.0829,0.087
+est_n_index_scan,0.067,0.0092
+est_plan_rows,0.0603,0.0135
+act_top_seq_scan_removed_ratio,0.0367,0.0584
+est_max_sort_bytes,0.0181,-0.0001
+est_total_cost,0.0169,-0.0025
+act_max_est_error,0.0145,0.0006
+est_max_nl_outer_rows,0.008,0.008
+est_n_nested_loop,0.0076,0.0
+est_n_sort,0.0055,0.0004
+act_exec_time_ms,0.0054,-0.0003
+act_shared_hit_ratio,0.0048,-0.0014
+est_n_nodes,0.0035,0.0
+act_max_inner_loops,0.0034,0.0037
+act_shared_read_blks,0.0032,0.0
+est_max_depth,0.0006,0.0
+act_max_seq_scan_rows_read,0.0,0.0004
+est_n_hash_merge_join,0.0,0.0
+est_n_join,0.0,0.0
+act_max_hash_batches,0.0,0.0
+est_has_subplan,0.0,0.0
