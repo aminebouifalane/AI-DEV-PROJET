@@ -1,0 +1,17 @@
+{
+  "description": "T16 : gain de temps réel des index proposés par l'agent (T14), créés réellement un par un hors de l'agent",
+  "definition": {
+    "fige_le": "2026-12-04, avant la première mesure (commit séparé)",
+    "source_des_propositions": "results/t14_cas.json, champ proposes (ordre de l'agent : gain vérifié par HypoPG décroissant)",
+    "indicateur_principal_L1": "médiane, sur les 4 cas lents ayant au moins une proposition (q17, q18, h01, h04), du gain de temps réel de l'index que l'agent recommande en premier (plus fort gain vérifié par HypoPG, celui affiché par le script)",
+    "objectif_L1_pct": 50.0,
+    "complement_index_lents": "médiane du gain de temps réel sur les 8 index proposés sur les cas lents",
+    "complement_cas_sains": "index proposés sur les cas sains q05s1, q14s1, q19s1 (T14), mesurés hors de l'indicateur principal, pour dire s'ils sont de fausses alertes ou de vrais gains ; seuil de lecture : gain réel > 20 % = vrai gain (même seuil que la proposition de l'agent)",
+    "gain_temps_reel_pct": "(t_avant - t_apres) / t_avant * 100, t = médiane de 3 EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON), champ Execution Time (hors planification), après une exécution de chauffe",
+    "t_avant": "mesuré une fois par cas, sans aucun index autre que les clés primaires (les index d'un cas sont mesurés un à la fois, l'état avant est donc le même)",
+    "protocole_index": "un index à la fois : CREATE INDEX t16_NN (durée mesurée), contrôle que le plan l'utilise, chauffe, t_apres, puis DROP INDEX systématique dans un finally",
+    "session": "DB_ADMIN_URL, options de connexion pg_stat_statements.track = none et track_utility = off, statement_timeout = 120 s ; jamais l'agent",
+    "controles": "avant et après : seules les clés primaires sont indexées dans tpch et tpch_sf01 ; relevé de reltuples / relpages (issue #51 : CREATE INDEX les met à jour sur place, DROP INDEX ne les rétablit pas)",
+    "cas_sans_proposition": "les 8 autres cas lents n'ont aucune proposition : aucun gain mesurable, ils ne comptent pas dans la médiane ; q20 attendait lineitem (l_partkey), jamais proposé (absent du top 3 de M2), rapporté à part et non mesuré"
+  }
+}
