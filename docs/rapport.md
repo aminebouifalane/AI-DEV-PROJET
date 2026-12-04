@@ -38,8 +38,8 @@ parle qu'à l'API (E1, E2, E3, page « Modèles »), Docker Compose à 3 service
 - **Assistant de programmation.** Le code et les documents ont été écrits avec l'assistant Claude Code, sous notre
   supervision. Pour chaque tâche, un plan court était proposé puis validé par le membre responsable avant toute ligne
   de code.
-- **Relecture croisée.** Chaque pull request a été relue, testée et approuvée par l'autre membre du binôme avant sa
-  fusion. Pour les 12 PR des semaines 2 à 4 (#46 à #58, le numéro 51 étant une issue), GitHub montre une approbation
+- **Relecture croisée.** Chaque PR a été relue par l'autre membre du binôme, et testée soit localement, soit par la CI
+  (la CI existe depuis T13, PR #56). Pour les 12 PR des semaines 2 à 4 (#46 à #58, le numéro 51 étant une issue), GitHub montre une approbation
   de l'autre membre et une fusion par lui [historique des PR].
 - **Portée de la contrainte « sans LLM ».** Elle porte sur l'**agent livré** : aucune décision de l'agent ne dépend
   d'un modèle de langage, et aucun n'est appelé à l'exécution. Elle ne porte pas sur l'outillage de développement.
