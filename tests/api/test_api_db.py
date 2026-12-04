@@ -1,10 +1,13 @@
 """T11 : API contre la vraie base, connectée avec DB_URL (readonly_user).
 
 - les 4 routes répondent ; /recommend sur Q18 (SF 1) propose lineitem (l_orderkey, l_quantity) ;
-- /estimate sur Q17 (SF 0,1, 16,6 s mesurées en T15) : réponse en quelques secondes, donc
-  sans exécution, et signal « hors domaine appris » (SubPlan) ;
+- /estimate sur Q17 (SF 0,1, 16,6 s mesurées en T15) : réponse en moins de 5 s et plan en mode
+  EXPLAIN, donc sans exécution, et signal « hors domaine appris » (SubPlan) ;
 - base intacte : index réels, reltuples / relpages et pg_stat_statements identiques avant et
-  après (relevés en admin, track = none) ;
+  après (relevés en admin, track = none). Ce relevé montre que la base et le classement E1 ne
+  sont pas modifiés ; il ne prouve PAS la non-exécution : readonly_user a track = none (T10),
+  ses requêtes ne sont jamais comptées. La non-exécution est prouvée par la durée ci-dessus et,
+  sans base, par run_explain appelé avec analyze=False seulement (tests/api/test_api.py) ;
 - l'API refuse de démarrer avec DB_ADMIN_URL.
 
 Lancement : REQUIRE_DB=1 REQUIRE_TPCH=1 python -m pytest tests/api/test_api_db.py -v  (≈ 1 min)
