@@ -7,6 +7,9 @@ style: |
   section { font-size: 24px; }
   table { font-size: 20px; }
   .source { font-size: 15px; color: #666; }
+  section.dense { font-size: 20px; }
+  section.dense table { font-size: 18px; }
+  section.dense .source { font-size: 13px; }
 ---
 
 # Agent de gestion de base de données
@@ -27,8 +30,7 @@ Projet n° 11 · IA-DEV, EMSI, 5e année IA & Big Data
   1. repérer ces requêtes dans `pg_stat_statements` ;
   2. lire un plan `EXPLAIN ANALYZE` de plusieurs centaines de lignes ;
   3. deviner quel index créer, puis le tester.
-- **Notre agent** : repère les requêtes coûteuses (F1), explique la cause (F1), propose un index vérifié (F2), estime
-  le temps d'une requête sans l'exécuter (F3).
+- **Notre agent** : repère les requêtes coûteuses (F1), explique la cause (F1), propose un index vérifié (F2), estime le temps d'une requête sans l'exécuter (F3).
 - **Contrainte** : aucun LLM ni modèle pré-entraîné. Trois modèles entraînés par nous.
 
 <span class="source">Source : L1 (`docs/semaine1/1-descriptif.md`), sections 1.1 à 1.4.</span>
@@ -118,14 +120,14 @@ Streamlit (E1, E2, E3, Modèles) ──HTTP──▶ FastAPI ──▶ Agent Lan
 
 - Cause M1 : `jointure_inadaptee` (0,981).
 - **Les 3 index préférés de M2 ont un gain vérifié de 0 %** : HypoPG les rejette.
-- Index proposé `lineitem (l_orderkey, l_quantity)` : gain HypoPG **43,9 %** (coût 672 597 → 377 554),
-  gain réel **88,2 %** (21 253 ms → 2 510 ms).
-- **Mais** : cet index vient d'une règle « clé de `GROUP BY` + colonne agrégée » **conçue après avoir vu Q18**.
-  Q18 montre que la chaîne fonctionne ; il ne prouve ni la valeur de M2 ni celle de la règle.
+- Index proposé `lineitem (l_orderkey, l_quantity)` : gain HypoPG **43,9 %** (coût 672 597 → 377 554), gain réel **88,2 %** (21 253 ms → 2 510 ms).
+- **Mais** : cet index vient d'une règle « clé de `GROUP BY` + colonne agrégée » **conçue après avoir vu Q18**. Q18 montre que la chaîne fonctionne ; il ne prouve ni la valeur de M2 ni celle de la règle.
 
 <span class="source">Sources : `results/t10_q18.json` (`recommandation`) ; `results/real_gains.csv` (ligne Q18 : temps avant / après, gain réel).</span>
 
 ---
+
+<!-- _class: dense -->
 
 ## 8. Ce que nous avons appris
 
@@ -134,27 +136,23 @@ Streamlit (E1, E2, E3, Modèles) ──HTTP──▶ FastAPI ──▶ Agent Lan
 | Requêtes écrites par nous (h01 à h09) | **7 sur 9** |
 | Requêtes TPC-H réelles (Q17, Q18, Q20) | **0 sur 3** |
 
-- Les 3 requêtes réelles sont prédites `jointure_inadaptee`, **avec une confiance de 0,97 à 1,00** : la confiance
-  de M1 ne sert pas d'alarme.
-- Nos défauts synthétiques sont **trop nets** : M1 généralise à d'autres gabarits **du même générateur**, pas à des
-  requêtes réelles.
+- Les 3 requêtes réelles sont prédites `jointure_inadaptee`, **avec une confiance de 0,97 à 1,00** : la confiance de M1 ne sert pas d'alarme.
+- Nos défauts synthétiques sont **trop nets** : M1 généralise à d'autres gabarits **du même générateur**, pas à des requêtes réelles.
 - Aucun plan de D1 ne contient de sous-requête corrélée (SubPlan) : Q17 et Q20 sont **hors domaine**.
-- Nos règles simples trouvent 9 sur 12. Les mettre en priorité aurait atteint l'objectif, mais **cette piste a été
-  trouvée en lisant le jeu de test** : nous ne l'avons pas appliquée.
+- Nos règles simples trouvent 9 sur 12. Les mettre en priorité aurait atteint l'objectif, mais **cette piste a été trouvée en lisant le jeu de test** : nous ne l'avons pas appliquée.
 
 <span class="source">Sources : `results/metrics.json` (`agent.cause_cas_lents` : `erreurs`, `regles_T4_second_avis`) ; `results/t14_cas.json` (`confiance`) ; `docs/t16-analyse-erreurs.md`, sections 3 et 5.</span>
 
 ---
 
+<!-- _class: dense -->
+
 ## 9. Limites
 
-- **Jeu de test petit** (12 cas lents, dont 9 écrits par nous) et désormais connu : une nouvelle version demande un
-  nouveau jeu.
+- **Jeu de test petit** (12 cas lents, dont 9 écrits par nous) et désormais connu : une nouvelle version demande un nouveau jeu.
 - **Gain réel sur 4 cas sur 12** (les 8 autres n'ont reçu aucune proposition), en cache chaud, sur une seule machine.
-- **M3 sur les plans normaux** : R² 0,564, sous-estimation pour 39 requêtes sur 45 ; aucun temps au-delà de 9,9 s dans
-  D1, donc l'alerte à 30 s ne s'est jamais déclenchée.
-- **M2 oublie le bon index** : sur Q20, `lineitem (l_partkey)` n'est jamais vérifié. HypoPG empêche une proposition
-  inutile, pas un oubli.
+- **M3 sur les plans normaux** : R² 0,564, sous-estimation pour 39 requêtes sur 45 ; aucun temps au-delà de 9,9 s dans D1, donc l'alerte à 30 s ne s'est jamais déclenchée.
+- **M2 oublie le bon index** : sur Q20, `lineitem (l_partkey)` n'est jamais vérifié. HypoPG empêche une proposition inutile, pas un oubli.
 - `/recommend` synchrone (jusqu'à 120 s) ; CI sans TPC-H.
 
 <span class="source">Sources : `results/metrics.json` ; `results/real_gains.json` ; `results/m3_workload_check.json` (`resume`, `requetes`) ; `results/m3_metrics.json` (`seuil_lenteur`).</span>
@@ -164,10 +162,8 @@ Streamlit (E1, E2, E3, Modèles) ──HTTP──▶ FastAPI ──▶ Agent Lan
 ## 10. Pistes
 
 1. **M2** : un modèle de classement par requête (LambdaRank) plutôt qu'une régression.
-2. **D1** : des gabarits de jointure dont le défaut n'est pas la jointure, des plans avec SubPlan, des erreurs
-   d'estimation par corrélation.
-3. **Combinaison modèle / règles** : évaluer la priorité aux règles hors domaine sur un **nouveau** jeu de requêtes
-   réelles, étiqueté avant tout passage.
+2. **D1** : des gabarits de jointure dont le défaut n'est pas la jointure, des plans avec SubPlan, des erreurs d'estimation par corrélation.
+3. **Combinaison modèle / règles** : évaluer la priorité aux règles hors domaine sur un **nouveau** jeu de requêtes réelles, étiqueté avant tout passage.
 4. **M3** : entraîner aussi sur des plans aux réglages normaux et sur des requêtes de plus de 10 s.
 
 **L'agent propose, l'humain applique : 0 modification de structure.**
