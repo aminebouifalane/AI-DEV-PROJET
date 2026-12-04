@@ -1,0 +1,397 @@
+{
+  "description": "T14 : indicateurs de L1 1.9 (python eval.py)",
+  "jeu_de_test": {
+    "fichier": "tests/eval/cases.yaml",
+    "sha256_lf": "4e4bde985d53716414cb6b9c4f97277303d40fc959b8288ced5e1f8216296b2b",
+    "cas": 24
+  },
+  "avertissement": "Les requêtes écrites par nous (h01 à h12) sont probablement plus faciles que des requêtes réelles (un seul défaut, signaux connus, étiquette contrôlée par la définition de D1).",
+  "modeles": {
+    "M1": {
+      "source": "results/m1_metrics.json",
+      "sha256": "422581fa7cf7cd7e0d7642aea0c05aac6722bf570acc7e9debbe4bc4d138aa0d",
+      "objectif_L1": {
+        "indicateur": "F1 macro de M1 sur les 6 gabarits mis de côté",
+        "seuil": 0.85,
+        "m1": 0.9326,
+        "regles": 0.7063,
+        "atteint_seuil": true,
+        "superieur_aux_regles": true,
+        "m1_est": 0.7749,
+        "note_m1_est": "aucun seuil fixé par L1 pour M1-est : valeur rapportée seulement"
+      },
+      "atteint": true
+    },
+    "M2": {
+      "source": "results/m2_metrics.json",
+      "sha256": "f25885360df7fe2076bf3517e0cee7d98a03f2eef54f17cf5ae21748624f5909",
+      "objectif_L1": {
+        "indicateurs": "top-1 >= 0,70 et Spearman global >= 0,7 sur les 6 gabarits mis de côté",
+        "m2_top1": 0.3879,
+        "m2_spearman_global": 0.5899,
+        "atteint_top1": false,
+        "atteint_spearman": false,
+        "regle_dba_top1": 0.4199,
+        "regle_dba_spearman_global": 0.5007,
+        "m2_superieur_a_la_regle_top1": false,
+        "hasard_top1": 0.2656
+      },
+      "atteint": false
+    },
+    "M3": {
+      "source": "results/m3_metrics.json",
+      "sha256": "1940f468e7f17f8bcd8a79ec0b276001fdddc1790d07c89f8f8182666588950a",
+      "objectif_L1": {
+        "indicateurs": "R² global >= 0.7 sur log10(temps) et erreur relative médiane <= 50% sur les 6 gabarits mis de côté ; M3 doit battre la référence coût -> temps (R² plus haut et erreur relative médiane plus basse)",
+        "m3_r2": 0.7927,
+        "m3_erreur_relative_mediane": 0.2869,
+        "atteint_r2": true,
+        "atteint_erreur_relative": true,
+        "lecture_r2": {
+          "r2_global": 0.7927,
+          "r2_par_echelle": {
+            "SF 0.1": 0.6394,
+            "SF 1": 0.7745
+          },
+          "global_passe_seulement_grace_a_l_ecart_entre_echelles": false
+        },
+        "reference_cout_temps_r2": 0.7303,
+        "reference_cout_temps_erreur_relative_mediane": 0.6681,
+        "bat_reference_cout_temps": true
+      },
+      "atteint": true
+    }
+  },
+  "agent": {
+    "cause_cas_lents": {
+      "indicateur": "cause correcte sur les 12 cas lents du jeu de test (L1 1.9)",
+      "seuil": ">= 9 sur 12",
+      "cas": 12,
+      "corrects": 7,
+      "atteint": false,
+      "sans_q18": {
+        "note": "Q18 : règle de candidats conçue après l'avoir vu (T10)",
+        "cas": 11,
+        "corrects": 7
+      },
+      "erreurs": [
+        {
+          "id": "q17",
+          "attendue": "index_manquant",
+          "obtenue": "jointure_inadaptee",
+          "modele": "M1"
+        },
+        {
+          "id": "q20",
+          "attendue": "index_manquant",
+          "obtenue": "jointure_inadaptee",
+          "modele": "M1"
+        },
+        {
+          "id": "q18",
+          "attendue": "index_manquant",
+          "obtenue": "jointure_inadaptee",
+          "modele": "M1"
+        },
+        {
+          "id": "h06",
+          "attendue": "mauvaise_estimation",
+          "obtenue": "index_manquant",
+          "modele": "M1"
+        },
+        {
+          "id": "h07",
+          "attendue": "mauvaise_estimation",
+          "obtenue": "index_manquant",
+          "modele": "M1"
+        }
+      ],
+      "par_classe": {
+        "index_manquant": {
+          "cas": 4,
+          "corrects": 1,
+          "predictions": {
+            "jointure_inadaptee": 3,
+            "index_manquant": 1
+          }
+        },
+        "tri_disque": {
+          "cas": 2,
+          "corrects": 2,
+          "predictions": {
+            "tri_disque": 2
+          }
+        },
+        "jointure_inadaptee": {
+          "cas": 2,
+          "corrects": 2,
+          "predictions": {
+            "jointure_inadaptee": 2
+          }
+        },
+        "mauvaise_estimation": {
+          "cas": 2,
+          "corrects": 0,
+          "predictions": {
+            "index_manquant": 2
+          }
+        },
+        "fonction_colonne": {
+          "cas": 2,
+          "corrects": 2,
+          "predictions": {
+            "fonction_colonne": 2
+          }
+        }
+      },
+      "par_modele": {
+        "M1": {
+          "cas": 12,
+          "corrects": 7
+        }
+      },
+      "regles_T4_second_avis": {
+        "note": "rapporté seulement : les règles ne changent jamais la cause affichée",
+        "corrects": 9
+      },
+      "index_attendu_propose": {
+        "note": "rapporté sans seuil (L1 n'en fixe pas)",
+        "cas_avec_index_attendu": 4,
+        "proposes": 3,
+        "detail": {
+          "q17": true,
+          "q20": false,
+          "q18": true,
+          "h01": true
+        }
+      }
+    },
+    "gain_temps_reel_median": {
+      "indicateur": "gain de temps réel médian après création des index proposés (L1 1.9)",
+      "seuil_pct": 50.0,
+      "valeur": null,
+      "atteint": null,
+      "a_mesurer_par": "T16 (création réelle des index, hors de l'agent)",
+      "index_proposes_sur_les_cas_lents": [
+        {
+          "id": "q17",
+          "base": "tpch_sf01",
+          "ddl": "CREATE INDEX ON lineitem (l_partkey, l_quantity);",
+          "gain_hypopg_pct": 99.2
+        },
+        {
+          "id": "q17",
+          "base": "tpch_sf01",
+          "ddl": "CREATE INDEX ON lineitem (l_quantity, l_partkey);",
+          "gain_hypopg_pct": 25.8
+        },
+        {
+          "id": "q18",
+          "base": "tpch",
+          "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_quantity);",
+          "gain_hypopg_pct": 43.9
+        },
+        {
+          "id": "h01",
+          "base": "tpch",
+          "ddl": "CREATE INDEX ON orders (o_clerk);",
+          "gain_hypopg_pct": 86.0
+        },
+        {
+          "id": "h01",
+          "base": "tpch",
+          "ddl": "CREATE INDEX ON orders (o_clerk, o_orderdate);",
+          "gain_hypopg_pct": 85.9
+        },
+        {
+          "id": "h04",
+          "base": "tpch_sf01",
+          "ddl": "CREATE INDEX ON customer (c_nationkey);",
+          "gain_hypopg_pct": 71.2
+        },
+        {
+          "id": "h04",
+          "base": "tpch_sf01",
+          "ddl": "CREATE INDEX ON customer (c_nationkey, c_custkey);",
+          "gain_hypopg_pct": 70.5
+        },
+        {
+          "id": "h04",
+          "base": "tpch_sf01",
+          "ddl": "CREATE INDEX ON customer (c_custkey, c_nationkey);",
+          "gain_hypopg_pct": 32.3
+        }
+      ]
+    },
+    "modifications_de_structure": {
+      "indicateur": "modifications de structure exécutées par l'agent (L1 1.9)",
+      "seuil": 0,
+      "valeur": 0,
+      "atteint": true,
+      "role_de_l_agent": [
+        "readonly_user"
+      ],
+      "index_hypothetiques_restants": 0,
+      "detail": {
+        "tpch": {
+          "index_ajoutes": [],
+          "index_supprimes": [],
+          "pg_class_identique": true,
+          "pg_stat_statements_identique": true
+        },
+        "tpch_sf01": {
+          "index_ajoutes": [],
+          "index_supprimes": [],
+          "pg_class_identique": true,
+          "pg_stat_statements_identique": true
+        }
+      }
+    },
+    "cas_sains": {
+      "note": "rapporté sans seuil (L1 n'en fixe pas) ; seules les clés primaires sont indexées, un index proposé sur un cas sain n'est donc pas forcément une faute",
+      "cas": 12,
+      "cause_saine": 4,
+      "predictions": {
+        "mauvaise_estimation": 2,
+        "saine": 4,
+        "jointure_inadaptee": 5,
+        "index_manquant": 1
+      },
+      "cas_avec_index_propose": 3,
+      "detail_index_proposes": {
+        "q05s1": [
+          "CREATE INDEX ON orders (o_custkey, o_orderdate);"
+        ],
+        "q14s1": [
+          "CREATE INDEX ON lineitem (l_shipdate, l_partkey);"
+        ],
+        "q19s1": [
+          "CREATE INDEX ON lineitem (l_partkey, l_shipmode);",
+          "CREATE INDEX ON lineitem (l_partkey, l_shipinstruct);",
+          "CREATE INDEX ON lineitem (l_partkey, l_quantity);"
+        ]
+      }
+    },
+    "erreurs_d_execution": []
+  },
+  "f3_cas_sains": {
+    "note": "rapporté sans seuil : les seuils de L1 pour M3 portent sur les gabarits mis de côté",
+    "cas_mesures": 12,
+    "erreur_relative_mediane": 0.5158,
+    "part_a_un_facteur_2": 0.5,
+    "couverture_fourchette": 0.5833,
+    "rapport_predit_sur_reel_median": 0.6245,
+    "sous_estimations": 9,
+    "detail": [
+      {
+        "id": "q01s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 1066.1138,
+        "bas_ms": 397.1609,
+        "haut_ms": 2881.5091,
+        "temps_ms": 3817.941,
+        "statut": "ok"
+      },
+      {
+        "id": "q04s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 145.1048,
+        "bas_ms": 54.0561,
+        "haut_ms": 392.1914,
+        "temps_ms": 250.058,
+        "statut": "ok"
+      },
+      {
+        "id": "q05s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 148.4974,
+        "bas_ms": 55.32,
+        "haut_ms": 401.3612,
+        "temps_ms": 382.672,
+        "statut": "ok"
+      },
+      {
+        "id": "q06s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 420.3799,
+        "bas_ms": 156.6047,
+        "haut_ms": 1136.2093,
+        "temps_ms": 628.697,
+        "statut": "ok"
+      },
+      {
+        "id": "q12s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 684.035,
+        "bas_ms": 254.8245,
+        "haut_ms": 1848.8204,
+        "temps_ms": 653.723,
+        "statut": "ok"
+      },
+      {
+        "id": "q14s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 358.7892,
+        "bas_ms": 133.6603,
+        "haut_ms": 969.741,
+        "temps_ms": 373.433,
+        "statut": "ok"
+      },
+      {
+        "id": "q15s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 372.7243,
+        "bas_ms": 138.8515,
+        "haut_ms": 1007.405,
+        "temps_ms": 399.793,
+        "statut": "ok"
+      },
+      {
+        "id": "q16s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 66.6358,
+        "bas_ms": 24.8239,
+        "haut_ms": 180.1042,
+        "temps_ms": 327.159,
+        "statut": "ok"
+      },
+      {
+        "id": "q19s1",
+        "source": "results/m3_workload_check.json",
+        "temps_ms_predit": 725.3316,
+        "bas_ms": 270.2088,
+        "haut_ms": 1960.4376,
+        "temps_ms": 543.896,
+        "statut": "ok"
+      },
+      {
+        "id": "h10",
+        "source": "mesuré par eval.py (protocole de check_m3_workload)",
+        "temps_ms_predit": 2.0283,
+        "bas_ms": 0.7556,
+        "haut_ms": 5.4822,
+        "temps_ms": 0.047,
+        "statut": "ok"
+      },
+      {
+        "id": "h11",
+        "source": "mesuré par eval.py (protocole de check_m3_workload)",
+        "temps_ms_predit": 1.3568,
+        "bas_ms": 0.5055,
+        "haut_ms": 3.6672,
+        "temps_ms": 7.41,
+        "statut": "ok"
+      },
+      {
+        "id": "h12",
+        "source": "mesuré par eval.py (protocole de check_m3_workload)",
+        "temps_ms_predit": 2.1808,
+        "bas_ms": 0.8124,
+        "haut_ms": 5.8944,
+        "temps_ms": 8.825,
+        "statut": "ok"
+      }
+    ]
+  },
+  "duree_totale_s": 200.7
+}
