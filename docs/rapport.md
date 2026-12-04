@@ -43,6 +43,8 @@ parle qu'à l'API (E1, E2, E3, page « Modèles »), Docker Compose à 3 service
   de l'autre membre et une fusion par lui [historique des PR].
 - **Portée de la contrainte « sans LLM ».** Elle porte sur l'**agent livré** : aucune décision de l'agent ne dépend
   d'un modèle de langage, et aucun n'est appelé à l'exécution. Elle ne porte pas sur l'outillage de développement.
+  Les plans et les résultats ont aussi été discutés avec un assistant conversationnel, qui a joué un rôle de relecteur
+  technique.
 - **Garde-fous contre le réglage sur le test**, appliqués à chaque étape :
   - 6 gabarits mis de côté (t05, t11, t14, t19, t21, t23), évalués une seule fois [PR #49, #50, #52] ;
   - règle de référence de M2 commitée avant tout calcul [`docs/t9-regle-reference.md`, PR #50] ;
@@ -84,6 +86,9 @@ de 62,7 % pour `jointure_inadaptee` et de 52,0 % pour `mauvaise_estimation` [PR 
 - **50 confirmations réelles** (index créé, puis supprimé) : écart médian HypoPG / coût réel de 0,14 point, HypoPG /
   temps réel de 19,45 points ; accord sur la décision « > 20 % » de 94 % en coût et de 80 % en temps
   [`results/d2_confirmation.json` : `tous`]. L'échantillon est stratifié autour de 20 % et **non représentatif de D2**.
+- **D1 et D2 ne viennent pas des mêmes plans** : D1 vient de plans volontairement dégradés (défauts introduits,
+  `work_mem` modifié), alors que D2 (`cost_before`) et les variables de M2 viennent du plan normal, avec les réglages
+  du serveur, rejoué en T9 [PR #50].
 
 ## 4. Résultats face aux objectifs de L1 (section 1.9)
 
@@ -111,7 +116,8 @@ sont détaillés ci-dessous avec le même niveau de précision.
 - **Gain réel** : médiane de 91,8 % sur les 4 cas lents ayant reçu une proposition (q17 100,0 %, q18 88,2 %, h01 95,5 %,
   h04 77,0 %) ; 82,8 % sur les 8 index proposés pour ces cas [`results/real_gains.json` : `resultats`]. Les 5 index
   proposés sur des cas sains donnent tous un gain réel supérieur à 20 % (38,8 à 95,0 %) : ce ne sont pas de fausses
-  alertes.
+  alertes. L'étiquette « saine » de ces cas était trop optimiste dans une base qui n'a que ses clés primaires : c'est
+  une limite du jeu de test.
 - **Lecture seule** : aucun index ajouté ni supprimé ; `pg_class` et `pg_stat_statements` identiques avant et après
   sur les deux bases ; aucun index hypothétique restant [`results/metrics.json` : `agent.modifications_de_structure`].
 
@@ -164,7 +170,7 @@ L'objectif de L1 est atteint sur les gabarits mis de côté, mais ces plans vien
   [PR #52]. Ce sont des sous-requêtes corrélées, jamais vues dans D1.
 - Sur les 12 cas sains de T14 : erreur relative médiane de 51,6 %, 9 sous-estimations sur 12
   [`results/metrics.json` : `f3_cas_sains`].
-- Réponse apportée (avant ces mesures, en T11) : l'API marque `fiable: false` quand le plan contient un SubPlan
+- Réponse apportée (en T11, après les mesures de T15) : l'API marque `fiable: false` quand le plan contient un SubPlan
   [PR #54].
 
 ## 5. Écarts entre la conception et la mesure
@@ -211,8 +217,9 @@ bout ; il ne prouve ni la valeur de M2 ni celle de la règle.
   repli. Première fusion : PR #46 (T5), le 2 décembre au soir ; dernière : PR #58 (T16), le 4 décembre.
 - **Responsables** : chaque tâche a été faite par la personne prévue dans L4 (4.1) ; les auteurs des PR #46 à #58 le
   confirment. Le calendrier, en revanche, n'a pas suivi L4 :
-  - L4 prévoyait 12 jours par membre ; plusieurs tâches d'un jour ont été faites en 1 h 30 à 3 h : T16 en 1 h 30
-    [PR #58], T13 en 2 h [PR #56], T11 en 3 h [PR #54]. Ces contraintes de temps expliquent ce qui a été laissé de
+  - L4 prévoyait 12 jours par membre ; plusieurs tâches d'un jour ont été faites avec des budgets de 1 h 30 à 3 h,
+    fixés dans les plans (et non des durées mesurées) : T16 1 h 30 [PR #58], T13 2 h [PR #56], T11 3 h [PR #54]. Ces
+    budgets expliquent ce qui a été laissé de
     côté (chaque PR le liste) ;
   - T15 (prévue en semaine 4) a été faite avant T11 (semaine 3), dont elle est devenue une dépendance [PR #54] ;
   - T17 (démonstration) est encore ouverte (#18) ; **l'étiquette `v1.0` sera posée après T17**, pas dans la PR de ce
@@ -250,7 +257,12 @@ valeur.
    serait un réglage sur le test** [`docs/t16-analyse-erreurs.md`, section 6].
 4. **Signal SubPlan dans l'API (T11).** Ajouté après les mesures de T15 sur Q17 et Q20 [PR #52, #54]. Il ne change aucun
    chiffre ; il remplace une estimation fausse par « estimation non fiable ».
-5. **Choix fait sur les données d'entraînement seulement** (signalé pour être complet) : la liste des caractéristiques
+5. **Tolérance du contrôle des plans rejoués (T9).** Le contrôle bloquant (coût du plan rejoué contre `cost_before` de
+   D2) a une tolérance de 0,5 %, « décidée par le binôme » après avoir constaté des écarts [docstring de
+   `scripts/build_d2_features.py`]. Cause probable : `reltuples` de `customer`, `part` et `partsupp` est passé au nombre
+   exact de lignes, très probablement par les `CREATE INDEX` de T8 (hypothèse non prouvée). Écart maximal : 0,08 % à
+   SF 0,1 et 0,458 % à SF 1 ; 0 requête au-delà de la tolérance [`results/d2_features_check.json` ; PR #50].
+6. **Choix fait sur les données d'entraînement seulement** (signalé pour être complet) : la liste des caractéristiques
    de T6 a été ajustée en regardant les 24 gabarits d'entraînement, jamais les 6 gabarits de test [PR #48].
 
 ## 7. Limites
