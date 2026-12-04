@@ -1,0 +1,170 @@
+# T14 : jeu de test de l'agent (L1 1.8 et 1.9, L2 2.5). 24 cas : 12 lents et 12 sains.
+#
+# Figé AVANT le premier passage d'eval.py. Ce fichier est commité seul ; eval.py en écrit
+# la sha256 dans results/metrics.json. Un seul passage, aucun réglage ensuite.
+#
+# Comment les causes attendues ont été fixées (4 décembre 2026)
+# - Cas écrits à la main (h01 à h12) : cause choisie par construction, puis contrôle mécanique
+#   du plan avec check_label de T5 (scripts/generate_d1.py), c'est-à-dire la définition même des
+#   étiquettes de D1 : tri sur disque, boucle imbriquée non paramétrée relisant au moins
+#   100 000 lignes, écart estimé / réel d'au moins x10, balayage séquentiel filtré de la table
+#   cible, fonction dans le filtre d'un balayage séquentiel. Contrôle exécuté par EXPLAIN
+#   ANALYZE en session admin (track = none), avec les réglages du serveur (work_mem = 4MB).
+#   Les 12 requêtes ont passé leur contrôle du premier coup : aucune n'a été réécrite.
+# - Pendant la rédaction, ni M1, ni M1-est, ni les règles de T4, ni l'agent n'ont été lancés
+#   sur ces cas.
+# - Q17 et Q20 : index_manquant par l'issue #37 et L4 (gain HypoPG de 90 à 100 % avec
+#   lineitem (l_partkey), L3), plus un contrôle du plan.
+# - Q18 : index_manquant, justifié par le REMÈDE mesuré en T10 (gain vérifié par HypoPG de
+#   43,9 % avec lineitem (l_orderkey, l_quantity), results/t10_q18.json), et non par le plan :
+#   la réponse de M1 (jointure_inadaptee) était déjà connue. La règle « GROUP BY + colonne
+#   agrégée » qui trouve cet index a été conçue après avoir vu Q18 : le score est donc donné
+#   avec et sans Q18.
+#
+# Limites connues, à rapporter avec les résultats
+# - Les requêtes écrites par nous sont PROBABLEMENT PLUS FACILES que des requêtes réelles : nous
+#   connaissons les signaux que M1 utilise, chaque requête ne porte qu'un défaut, et le contrôle
+#   d'étiquette reprend la définition de D1. Les deux cas fonction_colonne utilisent coalesce(),
+#   comme les gabarits t01 et t02 de D1. Ils montrent aussi un fort écart d'estimation (x750 et
+#   x312), propre aux fonctions dans un filtre.
+# - Écartés de la liste des cas lents : Q3, Q9 et Q21 (cause attendue discutable), s01 et s02
+#   (s01 presque identique à un gabarit orders_skew de D1).
+# - Cas sains : les requêtes TPC-H de queries.jsonl à SF 1, hors Q17, Q18 et Q20, qui passent le
+#   contrôle « saine » de check_label (aucun tri disque, aucune boucle coûteuse, écart < x10).
+#   Il y en a 9 (Q01, Q04, Q05, Q06, Q12, Q14, Q15, Q16, Q19). Complément par 3 requêtes saines
+#   écrites à la main (h10 à h12) plutôt que des doublons à SF 0,1. Choix fait sans lire de
+#   résultat de M3. Q16 contient un SubPlan (hors domaine de M3) : gardée, comme le veut la
+#   règle.
+# - Sur notre base, seules les clés primaires sont indexées. Un cas « sain » au sens du plan
+#   peut donc tirer profit d'un index ; une proposition d'index sur un cas sain est rapportée
+#   sans être comptée comme faute.
+#
+# Champs
+#   groupe          lent (indicateur L1 : cause correcte >= 9 sur 12) | sain (F3, fausses alertes)
+#   base            tpch (SF 1) | tpch_sf01 (SF 0,1)
+#   requete         nom dans data/workload/queries.jsonl (TPC-H) ; sinon sql
+#   cause_attendue  une des 6 classes de M1
+#   index_attendu   {table, colonnes} : un index proposé correspond s'il porte sur cette table et
+#                   si ses colonnes commencent par celles-ci ; null = aucun index attendu
+#   controle        contrôle du plan fait à la rédaction et son résultat
+
+version: 1
+date: "2026-12-04"
+cas:
+  # --- 12 cas lents ---------------------------------------------------------------------------
+  - id: q17
+    groupe: lent
+    base: tpch_sf01
+    requete: q17
+    cause_attendue: index_manquant
+    index_attendu: {table: lineitem, colonnes: [l_partkey]}
+    controle: "check_label index_manquant (cible lineitem) sur EXPLAIN ANALYZE : OK, balayage séquentiel filtré de lineitem, 25,3 s"
+  - id: q20
+    groupe: lent
+    base: tpch_sf01
+    requete: q20
+    cause_attendue: index_manquant
+    index_attendu: {table: lineitem, colonnes: [l_partkey]}
+    controle: "EXPLAIN seul (ANALYZE > 60 s) : balayage séquentiel de lineitem filtré sur l_partkey = ps_partkey ; l'agent repliera sur le plan estimé (M1-est)"
+  - id: q18
+    groupe: lent
+    base: tpch
+    requete: q18
+    cause_attendue: index_manquant
+    index_attendu: {table: lineitem, colonnes: [l_orderkey, l_quantity]}
+    controle: "remède mesuré en T10 : gain vérifié par HypoPG de 43,9 % avec lineitem (l_orderkey, l_quantity) ; cas contaminé (règle conçue après l'avoir vu)"
+  - id: h01
+    groupe: lent
+    base: tpch
+    sql: "select o_orderkey, o_orderdate, o_totalprice from orders where o_clerk = 'Clerk#000000417' order by o_orderdate"
+    cause_attendue: index_manquant
+    index_attendu: {table: orders, colonnes: [o_clerk]}
+    controle: "check_label index_manquant (cible orders) : OK, 5,9 s"
+  - id: h02
+    groupe: lent
+    base: tpch
+    sql: "select c_custkey, c_name, c_phone, c_acctbal from customer order by c_phone"
+    cause_attendue: tri_disque
+    index_attendu: null
+    controle: "check_label tri_disque : OK, 3,9 s"
+  - id: h03
+    groupe: lent
+    base: tpch
+    sql: "select ps_partkey, ps_suppkey, ps_supplycost from partsupp order by ps_supplycost desc, ps_partkey"
+    cause_attendue: tri_disque
+    index_attendu: null
+    controle: "check_label tri_disque : OK, 11,1 s"
+  - id: h04
+    groupe: lent
+    base: tpch_sf01
+    sql: "select n_name, count(*) as n from customer join nation on c_nationkey = n_nationkey or c_custkey = n_nationkey group by n_name"
+    cause_attendue: jointure_inadaptee
+    index_attendu: null
+    controle: "check_label jointure_inadaptee : OK (condition OR, boucle non paramétrée), 0,2 s"
+  - id: h05
+    groupe: lent
+    base: tpch_sf01
+    sql: "select c_mktsegment, count(*) as n from customer join supplier on c_nationkey = s_nationkey or c_phone = s_phone where c_acctbal > 9000 group by c_mktsegment"
+    cause_attendue: jointure_inadaptee
+    index_attendu: null
+    controle: "check_label jointure_inadaptee : OK (condition OR, boucle non paramétrée), 0,1 s"
+  - id: h06
+    groupe: lent
+    base: tpch
+    sql: "select o_orderpriority, count(*) as n from orders where o_orderstatus = 'O' and o_orderdate < date '1994-01-01' group by o_orderpriority"
+    cause_attendue: mauvaise_estimation
+    index_attendu: null
+    controle: "check_label mauvaise_estimation : OK, écart x93085 (prédicats corrélés : statut et date), 1,1 s"
+  - id: h07
+    groupe: lent
+    base: tpch
+    sql: "select l_shipmode, sum(l_extendedprice) as montant from lineitem where l_linestatus = 'O' and l_shipdate < date '1995-07-01' group by l_shipmode"
+    cause_attendue: mauvaise_estimation
+    index_attendu: null
+    controle: "check_label mauvaise_estimation : OK, écart x58 (prédicats corrélés : statut et date), 13,3 s"
+  - id: h08
+    groupe: lent
+    base: tpch
+    sql: "select c_name, c_acctbal from customer where coalesce(c_custkey, 0) = 74321"
+    cause_attendue: fonction_colonne
+    index_attendu: null
+    controle: "check_label fonction_colonne (cible customer, clé primaire indexée) : OK, 0,5 s"
+  - id: h09
+    groupe: lent
+    base: tpch
+    sql: "select o_orderdate, o_totalprice from orders where coalesce(o_orderkey, 0) between 100000 and 100100"
+    cause_attendue: fonction_colonne
+    index_attendu: null
+    controle: "check_label fonction_colonne (cible orders, clé primaire indexée) : OK, 0,4 s"
+
+  # --- 12 cas sains (F3 et fausses alertes) ----------------------------------------------------
+  - {id: q01s1, groupe: sain, base: tpch, requete: q01, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q04s1, groupe: sain, base: tpch, requete: q04, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q05s1, groupe: sain, base: tpch, requete: q05, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q06s1, groupe: sain, base: tpch, requete: q06, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q12s1, groupe: sain, base: tpch, requete: q12, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q14s1, groupe: sain, base: tpch, requete: q14, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q15s1, groupe: sain, base: tpch, requete: q15, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - {id: q16s1, groupe: sain, base: tpch, requete: q16, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK (SubPlan : hors domaine de M3)"}
+  - {id: q19s1, groupe: sain, base: tpch, requete: q19, cause_attendue: saine, index_attendu: null, controle: "check_label saine : OK"}
+  - id: h10
+    groupe: sain
+    base: tpch
+    sql: "select o_orderdate, o_orderstatus, l_linenumber, l_quantity, l_extendedprice from orders join lineitem on l_orderkey = o_orderkey where o_orderkey = 3000000"
+    cause_attendue: saine
+    index_attendu: null
+    controle: "check_label saine : OK (accès par clés primaires), 2 ms"
+  - id: h11
+    groupe: sain
+    base: tpch
+    sql: "select r_name, count(*) as n_fournisseurs, avg(s_acctbal) as solde_moyen from supplier join nation on s_nationkey = n_nationkey join region on n_regionkey = r_regionkey group by r_name order by r_name"
+    cause_attendue: saine
+    index_attendu: null
+    controle: "check_label saine : OK, 39 ms"
+  - id: h12
+    groupe: sain
+    base: tpch_sf01
+    sql: "select p_container, count(*) as n, max(p_retailprice) as prix_max from part group by p_container order by n desc"
+    cause_attendue: saine
+    index_attendu: null
+    controle: "check_label saine : OK, 64 ms"
