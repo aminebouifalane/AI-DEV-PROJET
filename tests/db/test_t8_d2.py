@@ -32,10 +32,13 @@ SQL = "select l_orderkey, l_quantity from lineitem where l_partkey = 8100"
 def _disponible() -> bool | None:
     try:
         with connect(ADMIN_URL, DBS[0.1]) as conn:
-            (n,) = conn.execute(
-                "SELECT count(*) FROM pg_extension WHERE extname = 'hypopg'"
+            # HypoPG est créée par init.sql même sans TPC-H (base neuve de la CI) :
+            # il faut aussi les tables.
+            (n, tables) = conn.execute(
+                "SELECT count(*), to_regclass('public.lineitem') IS NOT NULL "
+                "FROM pg_extension WHERE extname = 'hypopg'"
             ).fetchone()
-            return n == 1
+            return n == 1 and tables
     except psycopg.OperationalError:
         return None
 

@@ -29,5 +29,35 @@
       timeout: 5s
       retries: 12
 
+  # API FastAPI (T11). Seule connexion : readonly_user, construite ici au lancement à partir
+  # de .env (aucun secret dans l'image). Pas de DB_ADMIN_URL : l'API n'en a pas besoin.
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: agentdb/api:latest
+    container_name: agent_db_api
+    environment:
+      DB_URL: postgresql://readonly_user:${READONLY_PASSWORD:?définir READONLY_PASSWORD dans .env}@db:5432/${POSTGRES_DB:-tpch}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+
+  # Interface Streamlit (T12). Ne connaît que l'API, jamais la base.
+  ui:
+    build:
+      context: .
+      dockerfile: docker/ui.Dockerfile
+    image: agentdb/ui:latest
+    container_name: agent_db_ui
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${UI_PORT:-8501}:8501"
+
 volumes:
   agentdb_pgdata:

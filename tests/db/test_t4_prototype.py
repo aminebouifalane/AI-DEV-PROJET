@@ -33,7 +33,10 @@ def _connect() -> psycopg.Connection:
 def _top_disponible() -> bool | None:
     try:
         with _connect() as conn:
-            return bool(top_queries(conn, 1))
+            # Base neuve (CI) : pg_stat_statements n'est pas vide (requêtes des autres
+            # tests), mais TPC-H est absente ; il faut les deux.
+            (tables,) = conn.execute("SELECT to_regclass('public.lineitem') IS NOT NULL").fetchone()
+            return tables and bool(top_queries(conn, 1))
     except psycopg.OperationalError:
         return None
 

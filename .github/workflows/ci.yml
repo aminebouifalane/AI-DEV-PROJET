@@ -1,0 +1,86 @@
+# CI du projet (T13, L1 section 1.6) : ruff, pytest sans base, pytest contre l'image db/
+# (REQUIRE_DB=1), non-régression de M1 sur les modèles versionnés, construction des images.
+#
+# TPC-H n'est pas chargée en CI (données non versionnées, génération trop longue) : sans
+# REQUIRE_TPCH, les tests qui en ont besoin sont ignorés (skip), et non en échec.
+# Le .env de la CI est la copie de .env.example : mots de passe de développement déjà
+# publics dans le dépôt, propres à une base jetable, donc pas des secrets.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONIOENCODING: utf-8
+  REQUIRE_MODELS: "1"
+
+jobs:
+  tests:
+    name: ruff, pytest (sans base puis base db/), non-régression M1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Dépendances
+        run: pip install -r requirements.txt
+
+      - name: ruff
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Non-régression de M1 et M1-est (modèles versionnés)
+        run: python -m pytest -q tests/test_m1_regression.py tests/test_train_m1.py
+
+      - name: pytest sans base
+        run: python -m pytest -q -rs
+
+      - name: Base PostgreSQL 16 + HypoPG (image db/)
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait db
+
+      - name: pytest contre la base (REQUIRE_DB=1)
+        env:
+          REQUIRE_DB: "1"
+        run: python -m pytest -q -rs tests/db tests/api tests/ui
+
+      - name: Journaux de la base en cas d'échec
+        if: failure()
+        run: docker compose logs db
+
+  images:
+    name: images api et ui
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construction des images api et ui
+        run: |
+          cp .env.example .env
+          docker compose build api ui
+
+      - name: Aucun secret dans les images
+        run: |
+          for img in agentdb/api:latest agentdb/ui:latest; do
+            if docker run --rm --entrypoint sh "$img" -c 'test -e /app/.env || grep -rq dev_password /app'; then
+              echo "::error::secret trouvé dans $img"; exit 1
+            fi
+          done
