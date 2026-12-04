@@ -1,0 +1,342 @@
+{
+  "requete": "q18",
+  "base": "tpch",
+  "controles": {
+    "role": "readonly_user",
+    "base": "tpch",
+    "duree_s": 36.7,
+    "index_reels_identiques": true,
+    "reltuples_relpages_identiques": true,
+    "pg_stat_statements_identique": true,
+    "pg_stat_statements_avant": {
+      "entrees": 148,
+      "appels": 982
+    },
+    "pg_stat_statements_apres": {
+      "entrees": 148,
+      "appels": 982
+    },
+    "index_hypothetiques_restants": 0
+  },
+  "sql": "select\n    c_name, c_custkey, o_orderkey, o_orderdate, o_totalprice,\n    sum(l_quantity)\nfrom customer, orders, lineitem\nwhere o_orderkey in (\n        select l_orderkey from lineitem group by l_orderkey having sum(l_quantity) > 300\n    )\n    and c_custkey = o_custkey\n    and o_orderkey = l_orderkey\ngroup by c_name, c_custkey, o_orderkey, o_orderdate, o_totalprice\norder by o_totalprice desc, o_orderdate\nlimit 100",
+  "plan": {
+    "mode": "EXPLAIN ANALYZE",
+    "execute": true,
+    "repli": null
+  },
+  "caracteristiques": {
+    "est_total_cost": 672596.82,
+    "est_plan_rows": 100.0,
+    "est_n_nodes": 16.0,
+    "est_n_seq_scan": 2.0,
+    "est_n_index_scan": 2.0,
+    "est_n_nested_loop": 1.0,
+    "est_n_join": 3.0,
+    "est_n_sort": 2.0,
+    "est_has_subplan": 0.0,
+    "est_max_seq_scan_cost_share": 0.04815068855068331,
+    "est_func_in_filter": 0.0,
+    "est_n_hash_merge_join": 2.0,
+    "est_max_nl_outer_rows": 54986.0,
+    "est_max_sort_bytes": 37486225.0,
+    "est_max_depth": 12.0,
+    "act_exec_time_ms": 32865.332,
+    "act_max_seq_scan_rows_read": 1500000.0,
+    "act_top_seq_scan_removed_ratio": 0.0,
+    "act_sort_disk_kb": 0.0,
+    "act_shared_read_blks": 158832.0,
+    "act_max_est_error": 1.249999500001,
+    "act_max_inner_loops": 57.0,
+    "act_max_hash_batches": 1.0,
+    "act_root_est_error": 1.7413793103448276,
+    "act_shared_hit_ratio": 0.6196324013650243
+  },
+  "diagnostic": {
+    "modele": "M1",
+    "libelle_modele": "cause prédite sur le plan exécuté",
+    "cause": "jointure_inadaptee",
+    "confiance": 0.9812133341675849,
+    "probabilites": {
+      "fonction_colonne": 5.8246620551671715e-08,
+      "index_manquant": 1.386789849115421e-08,
+      "jointure_inadaptee": 0.9812133341675849,
+      "mauvaise_estimation": 4.930858392031048e-08,
+      "saine": 0.018786491958558853,
+      "tri_disque": 5.245075311751219e-08
+    },
+    "decisives": [
+      {
+        "variable": "est_n_seq_scan",
+        "valeur": 2.0,
+        "contribution": 12.591449896988435
+      },
+      {
+        "variable": "est_plan_rows",
+        "valeur": 100.0,
+        "contribution": 1.3343083299341703
+      },
+      {
+        "variable": "est_max_nl_outer_rows",
+        "valeur": 54986.0,
+        "contribution": 0.11263228768985623
+      }
+    ],
+    "regles": {
+      "cause": "saine",
+      "justification": "aucun des signaux surveillés ne dépasse son seuil"
+    },
+    "hors_domaine": null,
+    "recherche_index": true
+  },
+  "candidats": {
+    "cout_avant": 672596.82,
+    "candidats_m2": [
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderkey",
+          "o_totalprice"
+        ],
+        "position": "where",
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_totalprice)",
+        "gain_predit_m2": 34.79629508682398
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderkey",
+          "o_orderdate"
+        ],
+        "position": "where",
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_orderdate)",
+        "gain_predit_m2": 29.95194368956289
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_totalprice",
+          "o_orderdate"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_totalprice, o_orderdate)",
+        "gain_predit_m2": 29.78000379570779
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_custkey",
+          "o_totalprice"
+        ],
+        "position": "join",
+        "ddl": "CREATE INDEX ON orders (o_custkey, o_totalprice)",
+        "gain_predit_m2": 28.191434590823963
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_custkey",
+          "o_orderdate"
+        ],
+        "position": "join",
+        "ddl": "CREATE INDEX ON orders (o_custkey, o_orderdate)",
+        "gain_predit_m2": 27.538121321340558
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderdate",
+          "o_totalprice"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_orderdate, o_totalprice)",
+        "gain_predit_m2": 24.836816329915038
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_custkey",
+          "o_orderkey"
+        ],
+        "position": "join",
+        "ddl": "CREATE INDEX ON orders (o_custkey, o_orderkey)",
+        "gain_predit_m2": 6.334813665654985
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_totalprice",
+          "o_orderkey"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_totalprice, o_orderkey)",
+        "gain_predit_m2": 4.672028503741935
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderdate",
+          "o_orderkey"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_orderdate, o_orderkey)",
+        "gain_predit_m2": 4.441383821298968
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_custkey"
+        ],
+        "position": "join",
+        "ddl": "CREATE INDEX ON orders (o_custkey)",
+        "gain_predit_m2": 2.3416507237691286
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderkey",
+          "o_custkey"
+        ],
+        "position": "where",
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_custkey)",
+        "gain_predit_m2": 2.2312383898297083
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_totalprice",
+          "o_custkey"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_totalprice, o_custkey)",
+        "gain_predit_m2": 2.2124045127681207
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_totalprice"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_totalprice)",
+        "gain_predit_m2": 1.7540822326969079
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderdate",
+          "o_custkey"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_orderdate, o_custkey)",
+        "gain_predit_m2": 1.2036430161412046
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderdate"
+        ],
+        "position": "order_by",
+        "ddl": "CREATE INDEX ON orders (o_orderdate)",
+        "gain_predit_m2": 0.5810245210133472
+      }
+    ],
+    "candidats_hors_domaine": [
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_orderkey",
+          "l_quantity"
+        ],
+        "position": "group_by",
+        "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_quantity)",
+        "gain_predit_m2": null
+      }
+    ]
+  },
+  "recommandation": {
+    "verifies": [
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderkey",
+          "o_totalprice"
+        ],
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_totalprice);",
+        "cout_avant": 672596.82,
+        "cout_apres": 672596.82,
+        "gain_pct": 0.0,
+        "index_utilise": false,
+        "origine": "m2_top3",
+        "gain_predit_m2": 34.79629508682398
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_orderkey",
+          "o_orderdate"
+        ],
+        "ddl": "CREATE INDEX ON orders (o_orderkey, o_orderdate);",
+        "cout_avant": 672596.82,
+        "cout_apres": 672596.82,
+        "gain_pct": 0.0,
+        "index_utilise": false,
+        "origine": "m2_top3",
+        "gain_predit_m2": 29.95194368956289
+      },
+      {
+        "table": "orders",
+        "colonnes": [
+          "o_totalprice",
+          "o_orderdate"
+        ],
+        "ddl": "CREATE INDEX ON orders (o_totalprice, o_orderdate);",
+        "cout_avant": 672596.82,
+        "cout_apres": 672596.82,
+        "gain_pct": 0.0,
+        "index_utilise": false,
+        "origine": "m2_top3",
+        "gain_predit_m2": 29.78000379570779
+      },
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_orderkey",
+          "l_quantity"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_quantity);",
+        "cout_avant": 672596.82,
+        "cout_apres": 377554.2,
+        "gain_pct": 43.86619312294696,
+        "index_utilise": true,
+        "origine": "hors_domaine",
+        "gain_predit_m2": null
+      }
+    ],
+    "proposes": [
+      {
+        "table": "lineitem",
+        "colonnes": [
+          "l_orderkey",
+          "l_quantity"
+        ],
+        "ddl": "CREATE INDEX ON lineitem (l_orderkey, l_quantity);",
+        "cout_avant": 672596.82,
+        "cout_apres": 377554.2,
+        "gain_pct": 43.86619312294696,
+        "index_utilise": true,
+        "origine": "hors_domaine",
+        "gain_predit_m2": null
+      }
+    ],
+    "seuil_gain_pct": 20.0
+  },
+  "explication": [
+    "Cause prédite : jointure inadaptée (confiance 98 %, M1).",
+    "Boucle imbriquée : côté interne exécuté 57 fois ; 54 986 lignes prévues côté extérieur.",
+    "Caractéristiques qui ont le plus pesé : balayages séquentiels = 2 ; lignes estimées en sortie = 100 ; lignes prévues côté extérieur d'une boucle imbriquée = 54 986.",
+    "Index proposé : CREATE INDEX ON lineitem (l_orderkey, l_quantity); Gain vérifié par HypoPG : 43,9 % (coût estimé 672 597 → 377 554).",
+    "Second avis (règles) : requête saine, aucun des signaux surveillés ne dépasse son seuil."
+  ],
+  "script": [
+    "CREATE INDEX ON lineitem (l_orderkey, l_quantity);"
+  ]
+}

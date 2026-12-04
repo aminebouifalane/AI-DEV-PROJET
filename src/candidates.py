@@ -12,6 +12,10 @@
 
 Une colonne enveloppée dans une fonction (`coalesce(l_partkey, 0) = ...`) reste candidate :
 l'index sur la colonne brute ne sert pas, ce que HypoPG mesure (gain nul) et que M2 doit apprendre.
+
+T10 : `aggregate_candidates` ajoute une famille HORS du domaine de D2 et de M2 (index couvrant
+« clé de GROUP BY + colonne agrégée »). `candidates()` est inchangée : D2 reste reproductible.
+L'agent vérifie toujours ces candidats par HypoPG (docs/t10-combinaison.md, section 3).
 """
 
 from __future__ import annotations
@@ -66,7 +70,7 @@ _SCHEMA = {t: {c: "text" for c in cols} for t, cols in TPCH_COLUMNS.items()}
 class Candidate:
     table: str
     columns: tuple[str, ...]
-    position: str  # clause où apparaît la première colonne : where, join ou order_by
+    position: str  # clause de la 1re colonne : where, join, order_by (group_by : famille T10)
 
     @property
     def ddl(self) -> str:
@@ -106,15 +110,19 @@ def _source_table(column: exp.Column, scope) -> str | None:
     return owners.pop() if len(owners) == 1 else None
 
 
-def extract_columns(sql: str) -> dict[tuple[str, str], set[str]]:
-    """{(table, colonne): {clauses}} pour les colonnes des WHERE, JOIN et ORDER BY."""
-    tree = qualify(
+def _qualified(sql: str) -> exp.Expression:
+    return qualify(
         sqlglot.parse_one(sql, read="postgres"),
         schema=_SCHEMA,
         dialect="postgres",
         validate_qualify_columns=False,
         quote_identifiers=False,
     )
+
+
+def extract_columns(sql: str) -> dict[tuple[str, str], set[str]]:
+    """{(table, colonne): {clauses}} pour les colonnes des WHERE, JOIN et ORDER BY."""
+    tree = _qualified(sql)
     found: dict[tuple[str, str], set[str]] = {}
     for scope in traverse_scope(tree):
         for column in scope.columns:
@@ -164,4 +172,47 @@ def candidates(sql: str) -> list[Candidate]:
         for combo in combos:
             if not covered_by_pk(table, combo):
                 result.append(Candidate(table, combo, cols[combo[0]]))
+    return result
+
+
+AGGREGATES = (exp.Sum, exp.Avg, exp.Min, exp.Max, exp.Count)
+
+
+def _real_columns(node: exp.Expression, scope) -> set[tuple[str, str]]:
+    out = set()
+    for column in node.find_all(exp.Column):
+        table = _source_table(column, scope)
+        if table and column.name in TPCH_COLUMNS[table]:
+            out.add((table, column.name))
+    return out
+
+
+def aggregate_candidates(sql: str) -> list[Candidate]:
+    """T10 : index couvrants (clé de GROUP BY, colonne agrégée) d'une même table et d'une même
+    portée. Hors du domaine de M2 (absents de D2). Mêmes exclusions que candidates() ; les
+    doublons d'un candidat de candidates() sont écartés."""
+    standard = {(c.table, c.columns) for c in candidates(sql)}
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+    result = []
+    for scope in traverse_scope(_qualified(sql)):
+        select = scope.expression
+        group = select.args.get("group")
+        if group is None:
+            continue
+        keys = _real_columns(group, scope)
+        aggregated: set[tuple[str, str]] = set()
+        for agg in select.find_all(*AGGREGATES):
+            if agg.find_ancestor(exp.Select) is select:  # pas ceux d'une sous-requête
+                aggregated |= _real_columns(agg, scope)
+        for table, key in sorted(keys):
+            if table in SMALL_TABLES:
+                continue
+            for agg_table, col in sorted(aggregated):
+                combo = (key, col)
+                if agg_table != table or col == key or covered_by_pk(table, combo):
+                    continue
+                if (table, combo) in standard or (table, combo) in seen:
+                    continue
+                seen.add((table, combo))
+                result.append(Candidate(table, combo, "group_by"))
     return result
