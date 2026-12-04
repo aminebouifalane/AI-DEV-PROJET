@@ -19,54 +19,113 @@ Les trois modèles sont entraînés par nous (scikit-learn, LightGBM) sur des do
 
 Détails : [descriptif du projet](docs/semaine1/1-descriptif.md) · [équipe](docs/equipe.md).
 
+## Résultats
+
+Rapport final : [`docs/rapport.md`](docs/rapport.md) · fiches des modèles : [`docs/models/`](docs/models/) ·
+indicateurs : [`results/metrics.json`](results/metrics.json).
+
+| Objectif de L1 (1.9) | Mesuré | Atteint |
+| :--- | :--- | :-: |
+| M1 : F1 macro ≥ 0,85 et supérieur aux règles | 0,933 (règles : 0,706) | ✅ |
+| M2 : top-1 ≥ 0,70 ; Spearman ≥ 0,7 | 0,388 ; 0,590 | ❌ |
+| M3 : R² ≥ 0,7 ; erreur relative médiane ≤ 50 % | 0,793 ; 28,7 % | ✅ |
+| Agent : cause correcte ≥ 9 sur 12 cas lents | 7 sur 12 | ❌ |
+| Agent : gain de temps réel médian ≥ 50 % | 91,8 % (sur 4 cas) | ✅ |
+| Agent : modifications de structure = 0 | 0 | ✅ |
+
 ## Prérequis
 
 - Docker Desktop (ou Docker Engine) avec Docker Compose
-- Python 3.11 ou plus récent
+- Python 3.12 et Bash (Git Bash sous Windows), pour préparer les données et lancer les tests
 - Git
 
-## Démarrer la base
+## Installation en 3 commandes
 
 ```bash
-git clone https://github.com/aminebouifalane/AI-DEV-PROJET.git
-cd AI-DEV-PROJET
+git clone https://github.com/aminebouifalane/AI-DEV-PROJET.git && cd AI-DEV-PROJET
 cp .env.example .env
-docker compose up -d --build db
-docker compose ps          # attendre l'état (healthy)
+docker compose up -d --build      # base, API et interface ; attendre que db soit (healthy)
 ```
 
-La base `tpch` (facteur d'échelle 1) et la base `tpch_sf01` (facteur 0,1) sont créées avec les extensions `pg_stat_statements` et `hypopg`, ainsi que le rôle `readonly_user` utilisé par l'agent.
+- API : <http://127.0.0.1:8000/docs> · interface : <http://127.0.0.1:8501> (ports publiés sur `127.0.0.1` seulement).
+- L'API et l'interface se connectent avec `readonly_user` uniquement ; l'API refuse de démarrer avec un autre rôle.
+- Mémoire : avec moins de 4 Go pour la VM Docker, `/recommend` est lent dans le conteneur (97,7 s sur Q18, contre 15,3 s
+  avec l'API lancée hors Docker, PR #56). Pour la démo, on peut lancer l'API hors Docker (voir plus bas).
+
+## Préparer les données (une fois)
+
+La base démarre avec les extensions et les rôles, mais **sans données TPC-H** (non versionnées). Il faut les générer,
+les charger, puis remplir `pg_stat_statements` :
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate     # Git Bash sous Windows ; Linux / macOS : source .venv/bin/activate
+pip install -r requirements.txt
+bash scripts/generate_tpch.sh     # dbgen 2.14.0 dans Docker, SF 0,1 et SF 1, empreintes SHA-256 contrôlées
+python scripts/load_tpch.py       # chargement des deux bases
+python scripts/run_workload.py    # charge de référence (environ 20 min), remplit pg_stat_statements
+```
+
+- Ne relancez pas `load_tpch.py` sans raison : il change les OID, donc tous les `queryid`, et oblige à relancer
+  `run_workload.py`.
+- Les modèles (`models/*.joblib`) sont versionnés : aucun entraînement n'est nécessaire pour utiliser l'agent.
+- Pour régénérer D1, D2 et les modèles : `scripts/generate_d1.py`, `generate_d2.py`, `build_features.py`,
+  `build_d2_features.py`, `train_m1.py`, `train_m2.py`, `train_m3.py` (durées dans les PR #46 à #52).
+
+## Arrêter la base
+
+```bash
+docker compose stop
+```
+
+**Toujours arrêter ainsi avant d'éteindre le poste** : un arrêt brutal du conteneur efface les statistiques de
+`pg_stat_statements`, et il faut alors relancer `python scripts/run_workload.py` (livrable 4, section 4.4).
+
+## Utilisation hors Docker (développement, démo)
+
+```bash
+docker compose up -d db
+.venv/Scripts/uvicorn src.api.main:app          # terminal 1 ; Linux / macOS : .venv/bin/uvicorn
+.venv/Scripts/streamlit run src/ui/app.py       # terminal 2
+.venv/Scripts/python scripts/run_agent.py q18 --db tpch   # agent seul, avec contrôles avant / après
+.venv/Scripts/python eval.py                    # jeu de test de 24 cas (environ 3 à 4 min)
+```
+
+Dans `.env`, gardez `127.0.0.1` et non `localhost` dans `DB_URL` : sous Windows, `localhost` fait perdre environ 2 s
+par connexion (PR #54).
 
 ## Lancer les tests
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate      # Windows (Git Bash) : source .venv/Scripts/activate
-pip install -r requirements.txt
-python -m pytest -v
 ruff check . && ruff format --check .
+REQUIRE_DB=1 REQUIRE_TPCH=1 python -m pytest -q
 ```
 
-Les tests marqués `db` exigent la base démarrée ; sans elle, ils sont ignorés.
+Sans base, les tests qui en ont besoin sont ignorés ; `REQUIRE_DB=1` les rend obligatoires. La CI (GitHub Actions)
+tourne contre l'image de la base, mais sans TPC-H : les tests de l'agent, de l'API et de l'interface sur données
+réelles ne tournent qu'en local.
 
 ## Structure du dépôt
 
 | Dossier | Contenu |
 | :--- | :--- |
-| `db/` | Image PostgreSQL 16 + HypoPG et script d'initialisation |
-| `src/api/` | API FastAPI |
-| `tests/` | Tests pytest (`tests/db/` : vérification de la base) |
-| `data/sample/` | Échantillon des données |
-| `docs/` | Dossier de lancement et documentation |
+| `db/` | Image PostgreSQL 16 + HypoPG, `init.sql` (rôle `readonly_user`) |
+| `docker/` | Dockerfiles de l'API et de l'interface |
+| `src/` | Caractéristiques (`features.py`), candidats, règles, agent LangGraph (`agent/`), API (`api/`), interface (`ui/`), M3 |
+| `scripts/` | Génération TPC-H, charge, D1, D2, entraînements, gains réels |
+| `models/` | M1, M1-est, M2, M3 (`.joblib`) |
+| `results/` | Métriques et résultats versionnés |
+| `tests/` | Tests pytest (`db/`, `api/`, `ui/`, `eval/cases.yaml`) |
+| `data/` | Échantillons versionnés (`sample/`) et charge (`workload/`) ; D1 et D2 non versionnés |
+| `docs/` | Livrables de la semaine 1, rapport, fiches des modèles, décisions de T9, T10, T16 |
 
 ## Avancement
 
-| Semaine | Jalon |
-| :--- | :--- |
-| 1 | Dossier de lancement, base chargée, prototype en script |
-| 2 | Données d'entraînement générées, modèles M1 et M2 entraînés |
-| 3 | MVP (F1, F2) avec API, interface, Docker et CI |
-| 4 | F3, résultats mesurés, gel du code (`v1.0`), soutenance |
+| Semaine | Jalon | État |
+| :--- | :--- | :--- |
+| 1 | Dossier de lancement, base chargée, prototype en script | Remise (étiquette `semaine1-remis`) |
+| 2 à 4 | D1, D2, M1, M1-est, M2, M3, agent, API, interface, Docker, CI, évaluation | Réalisées du 2 au 4 décembre 2026 (T5 à T16, PR #46 à #58) |
+| – | Démonstration (T17), puis gel du code | À venir : étiquette `v1.0` posée après T17 |
 
 ## Données
 
