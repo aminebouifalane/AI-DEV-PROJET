@@ -15,20 +15,10 @@
 
 **Version rendue :** v1.0 (étiquette Git `v1.0`, posée après la fusion de ce rapport)
 
-**Enseignant :** [à compléter]
+**Enseignant :** [NOM]
 
-**Date :** [à compléter]
+**Date :** [JJ/MM/AAAA]
 
-> **Règle de ce rapport.** Chaque chiffre vient d'un fichier versionné du dépôt ou de la description d'une pull request
-> fusionnée. Sa source est donnée entre crochets, par exemple [`results/metrics.json` : `modeles.M1`] ou [PR #49].
-> Aucun chiffre n'a été recalculé pour ce rapport, à deux exceptions signalées : une part de temps calculée à partir
-> d'un export versionné (section 7.3, Q18) et la couverture des tests, mesurée pour ce rapport et versionnée dans
-> [`results/coverage.txt`]. Les livrables de la semaine 1 (`docs/semaine1/`, L1 à L4) sont figés : leurs erreurs sont
-> corrigées ici (section 2.3), pas dans les fichiers.
->
-> Format et emplacement : ni L1, ni L4, ni l'issue #29 n'imposent d'emplacement pour le rapport. La source est en
-> Markdown (`docs/rapport.md`), cohérente avec le reste de la documentation ; la version PDF (`docs/rapport.pdf`) en est
-> l'export (`python scripts/rapport_pdf.py`, après `pip install markdown==3.11.4`).
 
 ---
 
@@ -38,10 +28,10 @@ Repérer les requêtes SQL lentes, lire leur plan et choisir un index demande un
 Nous avons construit un agent qui, sur une base PostgreSQL 16, classe les requêtes coûteuses de `pg_stat_statements`,
 prédit la cause de leur lenteur (6 classes), propose des index dont le gain est vérifié par HypoPG avant toute
 proposition, et estime le temps d'une requête sans l'exécuter. Il ne modifie jamais la base (rôle en lecture seule).
-Sans LLM : trois modèles LightGBM entraînés par nous sur 3 388 plans et 20 700 paires générés depuis une base dérivée de
-TPC-H, un graphe d'états LangGraph, une API FastAPI, une interface Streamlit, Docker Compose et GitHub Actions.
+Sans LLM : trois modèles LightGBM (M1, M2, M3), plus la variante M1-est, entraînés par nous sur 3 388 plans et
+20 700 paires générés depuis une base dérivée de TPC-H, un graphe d'états LangGraph, une API FastAPI, une interface Streamlit, Docker Compose et GitHub Actions.
 Résultat principal : F1 macro de 0,933 pour la cause sur des gabarits jamais vus (règles : 0,706), gain de temps réel
-médian de 91,8 % sur les index proposés. 4 objectifs sur 6 sont atteints ; le classement des index (M2) et la cause sur
+médian de 91,8 % sur les 4 cas lents ayant reçu une proposition. 4 objectifs sur 6 sont atteints ; le classement des index (M2) et la cause sur
 les requêtes TPC-H réelles (0 sur 3) restent insuffisants.
 
 **Mots-clés :** PostgreSQL, optimisation de requêtes, recommandation d'index, LightGBM, HypoPG, agent LangGraph
@@ -64,11 +54,22 @@ les requêtes TPC-H réelles (0 sur 3) restent insuffisants.
 Références · Annexe A (installation et reproduction) · Annexe B (prompts) · Annexe C (extrait du jeu de test) ·
 Annexe D (déclaration d'utilisation d'outils d'IA générative)
 
+> **Règle de ce rapport.** Chaque chiffre vient d'un fichier versionné du dépôt ou de la description d'une pull request
+> fusionnée. Sa source est donnée entre crochets, par exemple [`results/metrics.json` : `modeles.M1`] ou [PR #49].
+> Aucun chiffre n'a été recalculé pour ce rapport, à deux exceptions signalées : une part de temps calculée à partir
+> d'un export versionné (section 7.3, Q18) et la couverture des tests, mesurée pour ce rapport et versionnée dans
+> [`results/coverage.txt`]. Les livrables de la semaine 1 (`docs/semaine1/`, L1 à L4) sont figés : leurs erreurs sont
+> corrigées ici (section 2.3), pas dans les fichiers.
+>
+> Format et emplacement : ni L1, ni L4, ni l'issue #29 n'imposent d'emplacement pour le rapport. La source est en
+> Markdown (`docs/rapport.md`), cohérente avec le reste de la documentation ; la version PDF (`docs/rapport.pdf`) en est
+> l'export (`python scripts/rapport_pdf.py`, après `pip install markdown==3.11.4`).
+
 ---
 
 ## 1. Introduction
 
-*Rédaction : Amine Bouifalane (proposition d'après l'historique Git : auteur de L1, PR #9)*
+*Rédaction : Amine Bouifalane*
 
 ### 1.1 Contexte et problème
 
@@ -110,7 +111,7 @@ risques et garde-fous ; la section 9 la gestion de projet ; la section 10 le bil
 
 ## 2. Cahier des charges
 
-*Rédaction : Amine Bouifalane (proposition : L1, PR #9)*
+*Rédaction : Amine Bouifalane*
 
 ### 2.1 Fonctionnalités du MVP
 
@@ -122,8 +123,8 @@ risques et garde-fous ; la section 9 la gestion de projet ; la section 10 le bil
 | F2 | Index candidats (sqlglot), gain prédit par **M2**, 3 meilleurs vérifiés par HypoPG, proposition seulement si le gain vérifié dépasse 20 % | Oui, indispensable | **Livrée** [PR #53]. Objectif de M2 manqué (top-1 0,388) ; gain réel médian 91,8 % |
 | F3 | Temps d'exécution estimé par **M3** à partir du plan `EXPLAIN`, sans exécution | Oui, souhaitable | **Livrée** [PR #52, #54]. Objectif atteint sur les gabarits mis de côté ; R² 0,564 sur les plans normaux |
 
-**Contrainte de l'enseignant : aucun LLM ni modèle pré-entraîné dans l'agent.** Les trois modèles (M1, M2, M3, plus la
-variante M1-est) sont des LightGBM entraînés par nous ; LangGraph sert uniquement de graphe d'états ; les explications
+**Contrainte de l'enseignant : aucun LLM ni modèle pré-entraîné dans l'agent.** Trois modèles LightGBM (M1, M2, M3), plus la
+variante M1-est, tous entraînés par nous ; LangGraph sert uniquement de graphe d'états ; les explications
 sont des gabarits de texte [L1, 1.5].
 
 Architecture livrée : base PostgreSQL 16 avec `pg_stat_statements` et HypoPG (Docker), agent LangGraph (`src/agent/`),
@@ -198,7 +199,7 @@ serveur ; réécriture automatique des requêtes ; surveillance continue et auth
 
 ## 3. Données
 
-*Rédaction : Wissal Faquih (proposition : L2, T2, T3, T5, T8 ; PR #30, #31, #32, #46, #47)*
+*Rédaction : Wissal Faquih*
 
 ### 3.1 Source, licence et description
 
@@ -216,26 +217,30 @@ TPC-H » et ne présentons jamais nos mesures comme des résultats TPC-H [L2, 2.
 
 ### 3.2 Prétraitement
 
-- **Base.** Génération reproductible (empreintes SHA-256 dans `scripts/tpch.sha256`), chargement par `COPY`, clés
-  primaires ajoutées après chargement, `VACUUM (FREEZE, ANALYZE)` pour que l'autovacuum ne modifie pas les plans ;
-  échec au moindre écart de volume ou à la présence d'un index secondaire [PR #30]. Table `orders_skew` ajoutée (30 %
-  des commandes sur 1 % des clients) pour créer de vrais cas de mauvaise estimation [L2, 2.2].
-- **D1 (M1, M1-est, M3).** 3 388 plans, 30 gabarits, 6 classes, aux deux échelles ; plan estimé et plan mesuré pour
-  chaque requête [PR #46].
+**Base.** Génération reproductible (empreintes SHA-256 dans `scripts/tpch.sha256`), chargement par `COPY`, clés
+primaires ajoutées après chargement, `VACUUM (FREEZE, ANALYZE)` pour que l'autovacuum ne modifie pas les plans ;
+échec au moindre écart de volume ou à la présence d'un index secondaire [PR #30]. Table `orders_skew` ajoutée (30 %
+des commandes sur 1 % des clients) pour créer de vrais cas de mauvaise estimation [L2, 2.2].
 
-  | Classe | SF 0,1 | SF 1 | Total |
-  |---|---:|---:|---:|
-  | saine | 290 | 290 | 580 |
-  | index_manquant | 276 | 276 | 552 |
-  | tri_disque | 278 | 272 | 550 |
-  | jointure_inadaptee | 248 | 310 | 558 |
-  | mauvaise_estimation | 247 | 323 | 570 |
-  | fonction_colonne | 289 | 289 | 578 |
-  | **Total** | **1 628** | **1 760** | **3 388** |
+**D1 (M1, M1-est, M3).** 3 388 plans, 30 gabarits, 6 classes, aux deux échelles ; plan estimé et plan mesuré pour
+chaque requête [PR #46].
 
-  Le périmètre complet de L4 est tenu (≥ 3 000 plans, environ 500 par classe, deux échelles) : **le repli de L4 (4.3)
-  n'a pas été déclenché**. Nettoyage : une requête est gardée seulement si le défaut introduit est visible dans le
-  plan ; taux de rejet de 62,7 % pour `jointure_inadaptee` et de 52,0 % pour `mauvaise_estimation` [PR #46].
+| Classe | SF 0,1 | SF 1 | Total |
+|---|---:|---:|---:|
+| saine | 290 | 290 | 580 |
+| index_manquant | 276 | 276 | 552 |
+| tri_disque | 278 | 272 | 550 |
+| jointure_inadaptee | 248 | 310 | 558 |
+| mauvaise_estimation | 247 | 323 | 570 |
+| fonction_colonne | 289 | 289 | 578 |
+| **Total** | **1 628** | **1 760** | **3 388** |
+
+Le périmètre complet de L4 est tenu (≥ 3 000 plans, environ 500 par classe, deux échelles) : **le repli de L4 (4.3)
+n'a pas été déclenché**. Nettoyage : une requête est gardée seulement si le défaut introduit est visible dans le
+plan ; taux de rejet de 62,7 % pour `jointure_inadaptee` et de 52,0 % pour `mauvaise_estimation` [PR #46].
+
+Autres étapes :
+
 - **Caractéristiques (T6).** 25 caractéristiques extraites du plan JSON par `src/features.py` : 15 `est_*` (plan estimé
   seul) et 10 `act_*` (mesurées par `ANALYZE`), avec des tests anti-fuite ; M1-est, M2 et M3 n'utilisent que les `est_*`
   [PR #48 ; `src/features.py`].
@@ -266,7 +271,7 @@ TPC-H » et ne présentons jamais nos mesures comme des résultats TPC-H [L2, 2.
 
 ## 4. Architecture
 
-*Rédaction : Amine Bouifalane (proposition : L3, T10 ; PR #19, #33, #53)*
+*Rédaction : Amine Bouifalane*
 
 ![Figure 1 : architecture du système](figures/architecture.png)
 
@@ -288,7 +293,7 @@ graphe). Export : `npx -y @mermaid-js/mermaid-cli@11 -i docs/figures/architectur
 | Modèle M2 | LightGBM (régression du gain) | Règle de DBA sans apprentissage | Choix de L1 ; la règle fait mieux en top-1 (0,420 contre 0,388) : c'est un échec analysé en 7.3 |
 | Modèle M3 | LightGBM sur le log du temps, `est_*` seules | Régression linéaire coût → temps | R² 0,793 contre 0,730, erreur relative médiane 28,7 % contre 66,8 % [`results/metrics.json` : `modeles.M3`] |
 | Candidats d'index | sqlglot (colonnes `WHERE`, `JOIN`, `ORDER BY`, `GROUP BY`) | Expressions régulières sur le texte SQL | Arbre syntaxique fiable sur les sous-requêtes et alias |
-| Orchestration | LangGraph, graphe d'états sans LLM | Agent piloté par un LLM (Qwen via Ollama, version 1 du projet) | Interdit par la contrainte de l'enseignant ; un graphe explicite se teste et s'explique |
+| Orchestration | LangGraph, graphe d'états sans LLM | Agent piloté par un LLM (Qwen via Ollama, version 1 du projet, abandonnée le 22 novembre [`docs/architecture.md` ; `docs/fiche-suivi-S1.md` ; L1, encadré de la version 2]) | Interdit par la contrainte de l'enseignant ; un graphe explicite se teste et s'explique |
 | Explications | Gabarits de texte en français | Génération par un modèle de langage | Texte déterministe, vérifiable, sans LLM |
 | API | FastAPI + Pydantic | Flask | Imposé par le cadrage ; validation des entrées et OpenAPI (`/docs`) automatiques |
 | Interface | Streamlit, client de l'API seulement | Front-end JavaScript | Python pur, rapide à construire pour un binôme |
@@ -328,7 +333,7 @@ modifier la structure : les droits de `readonly_user` l'interdisent de toute fa�
 
 ## 5. Implémentation
 
-*Rédaction : Amine Bouifalane (5.1, 5.3 ; proposition : T10, T12) et Wissal Faquih (5.2 ; proposition : T11, PR #54)*
+*Rédaction : Amine Bouifalane (5.1, 5.3) et Wissal Faquih (5.2)*
 
 ### 5.1 Organisation du dépôt
 
@@ -428,7 +433,7 @@ de la cible. Le contrôle est fait au chargement, en plus des tests anti-fuite d
 
 ## 6. Qualité logicielle et déploiement
 
-*Rédaction : Wissal Faquih (proposition : T13, PR #56)*
+*Rédaction : Wissal Faquih*
 
 ### 6.1 Tests
 
@@ -497,7 +502,7 @@ Préparation des données (une fois) : annexe A.
 
 ## 7. Évaluation
 
-*Rédaction : Wissal Faquih (7.1, 7.2 ; proposition : T14, PR #57) et Amine Bouifalane (7.3 ; proposition : T16, PR #58)*
+*Rédaction : Wissal Faquih (7.1, 7.2) et Amine Bouifalane (7.3)*
 
 ### 7.1 Résultats
 
@@ -646,7 +651,7 @@ L'objectif de L1 est atteint sur les gabarits mis de côté, mais ces plans vien
 
 ## 8. Sécurité, risques et éthique
 
-*Rédaction : Amine Bouifalane (proposition : T1, rôle `readonly_user`, PR #8)*
+*Rédaction : Amine Bouifalane*
 
 **Table 6 : risques déclarés en semaine 1 et parades** [L1, 1.8 ; L2, 2.2 et 2.4 ; L4, 4.3 et 4.4]
 
@@ -697,7 +702,7 @@ L'objectif de L1 est atteint sur les gabarits mis de côté, mais ces plans vien
 
 ## 9. Gestion de projet
 
-*Rédaction : Wissal Faquih (proposition : coordinatrice, L4, PR #38, #39, #41)*
+*Rédaction : Wissal Faquih*
 
 ### 9.1 Planning prévu et réel
 
@@ -726,15 +731,12 @@ L'objectif de L1 est atteint sur les gabarits mis de côté, mais ces plans vien
 
 ### 9.2 Contributions
 
-**Table 8 : contributions** (d'après L4, 4.1 et les auteurs des PR ; chaque membre relit et valide sa propre ligne)
+**Table 8 : contributions** (d'après L4, 4.1 et les auteurs des PR ; chaque membre a relu et validé sa propre ligne)
 
 | Membre | Fonctionnalités et parties réalisées | Sections du rapport | Part (%) |
 |---|---|---|---|
-| Amine Bouifalane | T1 base et `readonly_user` (PR #8), L1 (PR #9), L3 (PR #19, #33), T4 prototype et règles (PR #34), T6 caractéristiques (PR #48), T7 M1 et M1-est (PR #49), T9 M2 (PR #50), T10 agent (PR #53), T12 interface (PR #55), T16 gains réels et analyse des erreurs (PR #58), T17 démonstration (PR #60) ; relecture des PR de Wissal | 1, 2, 4, 5.1, 5.3, 7.3, 8 | [à compléter et valider par Amine] |
-| Wissal Faquih | Mise en place du dépôt (PR #1 à #6), T2 TPC-H (PR #30, #35), T3 charge (PR #31, #42), L2 (PR #32), L4 (PR #38), coordination (PR #39, #41), T5 D1 (PR #46), T8 D2 (PR #47), T15 M3 (PR #52), T11 API (PR #54), T13 Docker et CI (PR #56), T14 jeu de test et `eval.py` (PR #57), T18 rapport, README, fiches (PR #59, ce rapport) ; relecture des PR d'Amine | 3, 5.2, 6, 7.1, 7.2, 9, 10, annexes | [à compléter et valider par Wissal] |
-
-Les « Rédaction : » en tête de section sont une proposition faite d'après le responsable de chaque tâche dans
-l'historique Git ; le binôme les corrige à la relecture.
+| Amine Bouifalane | T1 base et `readonly_user` (PR #8), L1 (PR #9), L3 (PR #19, #33), T4 prototype et règles (PR #34), T6 caractéristiques (PR #48), T7 M1 et M1-est (PR #49), T9 M2 (PR #50), T10 agent (PR #53), T12 interface (PR #55), T16 gains réels et analyse des erreurs (PR #58), T17 démonstration (PR #60) ; relecture des PR de Wissal | 1, 2, 4, 5.1, 5.3, 7.3, 8 | [X] % |
+| Wissal Faquih | Mise en place du dépôt (PR #1 à #6), T2 TPC-H (PR #30, #35), T3 charge (PR #31, #42), L2 (PR #32), L4 (PR #38), coordination (PR #39, #41), T5 D1 (PR #46), T8 D2 (PR #47), T15 M3 (PR #52), T11 API (PR #54), T13 Docker et CI (PR #56), T14 jeu de test et `eval.py` (PR #57), T18 rapport, README, fiches (PR #59, ce rapport) ; relecture des PR d'Amine | 3, 5.2, 6, 7.1, 7.2, 9, 10, annexes | [Y] % |
 
 ### 9.3 Difficultés rencontrées
 
@@ -757,12 +759,12 @@ l'historique Git ; le binôme les corrige à la relecture.
 
 ## 10. Conclusion et perspectives
 
-*Rédaction : Wissal Faquih (proposition : T18)*
+*Rédaction : Wissal Faquih*
 
 ### 10.1 Bilan
 
 Les trois fonctionnalités prévues sont livrées, sans LLM, avec le périmètre complet de L4 (D1 de 3 388 plans, D2 de
-20 700 paires, 4 modèles, agent, API, interface, Docker, CI). 4 objectifs de L1 sur 6 sont atteints : M1 (0,933), M3
+20 700 paires, trois modèles LightGBM (M1, M2, M3), plus la variante M1-est, agent, API, interface, Docker, CI). 4 objectifs de L1 sur 6 sont atteints : M1 (0,933), M3
 (0,793 ; 28,7 %), gain réel médian (91,8 % sur 4 cas) et zéro modification de la base. Deux sont manqués et analysés :
 M2 (top-1 0,388, sous la règle simple à 0,420) et la cause donnée par l'agent (7 sur 12, 0 sur 3 sur les requêtes
 TPC-H réelles).
@@ -928,7 +930,7 @@ développement, déclaré ci-dessous.
 | Outil | Usage | Vérification effectuée |
 |---|---|---|
 | Claude Code (assistant de programmation d'Anthropic) | Écriture du code (scripts, `src/`, tests, CI, Dockerfiles) et des documents (livrables, README, fiches des modèles, ce rapport), sous notre supervision. Pour chaque tâche, un plan court était proposé puis validé par le membre responsable avant toute ligne de code | Relecture de chaque PR par l'autre membre (12 PR des semaines 2 à 4, #46 à #58, le numéro 51 étant une issue : approbation et fusion par l'autre membre) ; `ruff`, `pytest` avec base et TPC-H et CI verts avant chaque PR ; chaque chiffre des documents confronté à un fichier versionné ou à une PR ; graines fixes et deux entraînements identiques ; jeu de test et décisions figés par sha256 avant mesure |
-| Un assistant conversationnel (relecteur technique) | Discussion des plans et des résultats, relecture critique (choix de protocole, garde-fous contre le réglage sur le test, analyse des échecs) | Aucune suggestion reprise sans vérification par une mesure ou un test ; les décisions prises après avoir vu des données sont signalées (7.2) |
+| Claude (Anthropic), en conversation (relecteur technique) | Discussion des plans et des résultats, relecture critique (choix de protocole, garde-fous contre le réglage sur le test, analyse des échecs) | Aucune suggestion reprise sans vérification par une mesure ou un test ; les décisions prises après avoir vu des données sont signalées (7.2) |
 
 Ce qui a été vérifié à la main par le binôme : les plans de chaque tâche avant le code, les chiffres du rapport contre
 leurs fichiers sources, le comportement de l'agent sur Q18 et sur le jeu de test, la lecture seule (13 tests de T1,

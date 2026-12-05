@@ -9,6 +9,7 @@ La figure docs/figures/architecture.png doit exister (export Mermaid, docs/rappo
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -34,18 +35,21 @@ CSS = """
 body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #111; }
 h1 { font-size: 18pt; } h2 { font-size: 14pt; border-bottom: 1px solid #999; margin-top: 18pt; }
 h3 { font-size: 11.5pt; } h4 { font-size: 10.5pt; }
-h2 { break-before: page; } h2:first-of-type { break-before: auto; }
+h2, h3, h4, h2 + p { break-after: avoid; } p, li { orphans: 3; widows: 3; }
+.saut { break-before: page; }
 table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 8.5pt; }
 th, td { border: 1px solid #bbb; padding: 3pt 4pt; vertical-align: top; }
 th { background: #eee; } tr { break-inside: avoid; }
+table { break-inside: avoid; } table.long { break-inside: auto; }
+p:has(+ table), p:has(+ pre), p:has(+ ul), p:has(+ ol) { break-after: avoid; }
 code { font-family: Consolas, monospace; font-size: 8.5pt; background: #f3f3f3; }
 pre { background: #f3f3f3; padding: 6pt; font-size: 8pt; white-space: pre-wrap; }
-pre { break-inside: avoid; }
+pre { break-inside: avoid; } pre.long { break-inside: auto; }
 pre code { background: none; }
 blockquote { border-left: 3px solid #999; margin-left: 0; padding-left: 8pt; color: #333; }
 img { max-width: 100%; }
-/* Figure 1 sur sa propre page, à pleine largeur (environ 214 mm de haut), légende comprise */
-img[src$="architecture.png"] { display: block; width: 100%; break-before: page; }
+/* Figure 1 : section 4 sur une page neuve, figure à pleine largeur sur la même page */
+img[src$="architecture.png"] { display: block; width: 100%; max-height: 218mm; margin: 0 auto; }
 """
 
 
@@ -68,11 +72,45 @@ def indentation_x2(texte: str) -> str:
     return "\n".join(lignes)
 
 
+# Sauts de page forcés : page de titre seule (p. 1), résumé (p. 2), table des matières (p. 3),
+# début du corps, et section 4 (titre et figure 1 sur la même page). Ailleurs, le texte s'enchaîne.
+SAUTS = ("Résumé", "Table des matières", "1. Introduction", "4. Architecture")
+
+
+def sauts_de_page(html: str) -> str:
+    for titre in SAUTS:
+        balise = f"<h2>{titre}</h2>"
+        if html.count(balise) != 1:
+            sys.exit(f"titre introuvable ou en double : {titre}")
+        html = html.replace(balise, f'<h2 class="saut">{titre}</h2>')
+    return html
+
+
+def blocs_longs(html: str) -> str:
+    """Blocs de code de plus de 25 lignes et grands tableaux : coupés entre deux pages si besoin."""
+
+    def classe(m: re.Match) -> str:
+        long = m.group(1).count("\n") > 25
+        return f'<pre class="long">{m.group(1)}</pre>' if long else m.group(0)
+
+    html = re.sub(r"<pre>(.*?)</pre>", classe, html, flags=re.S)
+    # Tableau de plus de 8 lignes : coupé entre deux pages plutôt que repoussé d'un bloc
+    return re.sub(
+        r"<table>(.*?)</table>",
+        lambda m: f'<table class="long">{m.group(1)}</table>'
+        if m.group(1).count("<tr") > 9
+        else m.group(0),
+        html,
+        flags=re.S,
+    )
+
+
 def main() -> None:
     corps = markdown.markdown(
         indentation_x2(SRC.read_text(encoding="utf-8")),
         extensions=["tables", "fenced_code", "sane_lists"],
     )
+    corps = blocs_longs(sauts_de_page(corps))
     html = f'<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>{CSS}</style></head>'
     TMP.write_text(f"{html}<body>{corps}</body></html>", encoding="utf-8")
     try:
