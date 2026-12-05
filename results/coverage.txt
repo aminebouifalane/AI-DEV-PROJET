@@ -1,0 +1,44 @@
+# Couverture mesurée le 5 décembre 2026 (branche t18b, base tpch chargée)
+# pip install pytest-cov==7.1.0
+# REQUIRE_DB=1 REQUIRE_TPCH=1 python -m pytest -q --cov=src --cov=scripts --cov=eval --cov=prototype --cov-report=term
+Name                           Stmts   Miss  Cover
+--------------------------------------------------
+eval.py                          165     78    53%
+prototype.py                      90     28    69%
+scripts\build_d2_features.py     138     99    28%
+scripts\build_features.py         59     59     0%
+scripts\check_demo.py            114     39    66%
+scripts\check_m3_workload.py     110    110     0%
+scripts\d1_templates.py           76      0   100%
+scripts\generate_d1.py           304    189    38%
+scripts\generate_d2.py           340    254    25%
+scripts\load_tpch.py              79     79     0%
+scripts\m1_error_tables.py        41     14    66%
+scripts\real_gains.py            161     95    41%
+scripts\run_agent.py              64     42    34%
+scripts\run_workload.py          149    110    26%
+scripts\train_m1.py              181     26    86%
+scripts\train_m2.py              234     34    85%
+scripts\train_m3.py              193     22    89%
+src\agent\__init__.py              0      0   100%
+src\agent\diagnose.py             37      1    97%
+src\agent\explain.py              64     16    75%
+src\agent\graph.py                79      5    94%
+src\agent\recommend.py            34      0   100%
+src\agent\tools.py                86      6    93%
+src\api\main.py                  225      8    96%
+src\candidates.py                122      6    95%
+src\features.py                   57      0   100%
+src\index_features.py             53      0   100%
+src\m3.py                         19      0   100%
+src\rules.py                      47      0   100%
+src\ui\__init__.py                 0      0   100%
+src\ui\app.py                    184      9    95%
+src\ui\client.py                  47      2    96%
+src\ui\format.py                 140      8    94%
+--------------------------------------------------
+TOTAL                           3692   1339    64%
+478 passed, 2 warnings in 200.48s (0:03:20)
+
+# src/ seul : python -m coverage report --include='src/*'
+TOTAL                     1194     61    95%
