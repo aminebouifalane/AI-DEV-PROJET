@@ -33,13 +33,21 @@ NAVIGATEURS = [
 CSS = """
 @page { size: A4; margin: 18mm 16mm; }
 body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #111; }
-h1 { font-size: 18pt; } h2 { font-size: 14pt; border-bottom: 1px solid #999; margin-top: 18pt; }
-h3 { font-size: 11.5pt; } h4 { font-size: 10.5pt; }
+body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* Titres : bleu foncé (h1, h2, filet fin), bleu moyen (h3) */
+h1 { font-size: 20pt; color: #1F4E79; text-align: center; margin: 30mm 0 14mm; }
+h2 { font-size: 14pt; color: #1F4E79; border-bottom: 0.75pt solid #1F4E79; margin-top: 18pt; }
+h2 { padding-bottom: 2pt; margin-bottom: 4pt; }
+h3 { font-size: 11.5pt; color: #2E75B6; } h4 { font-size: 10.5pt; color: #1F4E79; }
+/* « Rédaction : … » sous chaque titre de section : petit, gris, italique */
+p.redaction { font-size: 8pt; color: #7F7F7F; margin: 0 0 8pt; }
 h2, h3, h4, h2 + p { break-after: avoid; } p, li { orphans: 3; widows: 3; }
 .saut { break-before: page; }
 table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 8.5pt; }
-th, td { border: 1px solid #bbb; padding: 3pt 4pt; vertical-align: top; }
-th { background: #eee; } tr { break-inside: avoid; }
+th, td { border: 0.5pt solid #BFBFBF; padding: 3pt 4pt; vertical-align: top; }
+th { background: #1F4E79; color: #fff; font-weight: bold; text-align: left; }
+th code { background: none; color: #fff; }
+tbody tr:nth-child(even) td { background: #F2F6FA; } tr { break-inside: avoid; }
 table { break-inside: avoid; } table.long { break-inside: auto; }
 p:has(+ table), p:has(+ pre), p:has(+ ul), p:has(+ ol) { break-after: avoid; }
 code { font-family: Consolas, monospace; font-size: 8.5pt; background: #f3f3f3; }
@@ -111,6 +119,7 @@ def main() -> None:
         extensions=["tables", "fenced_code", "sane_lists"],
     )
     corps = blocs_longs(sauts_de_page(corps))
+    corps = corps.replace("<p><em>Rédaction : ", '<p class="redaction"><em>Rédaction : ')
     html = f'<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>{CSS}</style></head>'
     TMP.write_text(f"{html}<body>{corps}</body></html>", encoding="utf-8")
     try:
