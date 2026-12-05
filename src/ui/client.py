@@ -85,3 +85,10 @@ class ApiClient:
 
     def estimate(self, sql: str, db: str) -> dict:
         return self._call("POST", "/estimate", TIMEOUT_S, json={"sql": sql, "db": db})
+
+    def health(self) -> bool:
+        """État de l'API pour l'en-tête (route /health de T11) : True si elle répond « ok »."""
+        try:
+            return self._call("GET", "/health", CONNECT_S).get("status") == "ok"
+        except ApiError:
+            return False

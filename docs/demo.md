@@ -52,14 +52,16 @@ Puis, dans deux terminaux :
 .venv/Scripts/streamlit run src/ui/app.py         # terminal 2, http://localhost:8501
 ```
 
-**Chauffe (cache chaud)** : ouvrir E1, cliquer « Analyser » sur Q18 une fois, attendre le résultat, puis revenir à E1.
+**Chauffe (cache chaud)** : ouvrir E1, sélectionner la ligne de Q18 dans le tableau, cliquer « Analyser » une fois,
+attendre le résultat, puis revenir à E1.
 Le temps de E2 sur Q18 varie selon le cache, **de 18 à 35 s** lors de nos essais. Cette chauffe ne pollue pas le
 classement : `readonly_user` a `pg_stat_statements.track = none` [PR #53].
 
 **Pendant la démo, ne lancer aucun test** (`pytest`) : les tests avec base font des `EXPLAIN ANALYZE` lourds et
 ralentissent l'agent [PR #56].
 
-Préparer dans le presse-papiers la requête de E3 (Q17, extraite de `data/workload/queries.jsonl`) :
+E3 propose une liste d'exemples (requêtes de `data/workload/queries.jsonl` et cas écrits de `tests/eval/cases.yaml`) :
+Q17 s'y choisit par « q17 · tpch_sf01 · charge TPC-H ». En secours, garder dans le presse-papiers la requête Q17 :
 
 ```sql
 select
@@ -78,13 +80,13 @@ where p_partkey = l_partkey
 | Temps | Écran | Action | À dire (chiffres et sources) |
 |---|---|---|---|
 | 0:00 – 0:45 | Terminal | Montrer la sortie de `check_demo.py` | « La base n'a que ses clés primaires. L'agent se connecte en `readonly_user` : il ne peut rien créer, par ses droits et pas seulement par son code. » |
-| 0:45 – 2:00 | **E1** « Requêtes lentes » (base `tpch`) | Montrer le bandeau « lecture seule (`readonly_user`) », Q18 en tête | « Le top 10 vient de `pg_stat_statements`. La cause affichée ici est **estimée sans exécution** (M1-est, `EXPLAIN` seul) : le tableau ne lance aucune requête lourde. » Lire la part de Q18 à l'écran (18,9 % au relevé du 4 décembre ; 20,4 % dans l'export de T3 [rapport, 5.1]). |
-| 2:00 – 2:40 | E1 → **E2** | « Analyser » sur Q18 ; attente de 18 à 35 s | Pendant l'attente : « L'agent est un graphe d'états LangGraph, sans LLM : plan `EXPLAIN ANALYZE`, caractéristiques, M1, candidats, M2, vérification HypoPG, rapport en français par gabarits. » |
-| 2:40 – 3:30 | E2, colonne de droite | Cause et 3 caractéristiques décisives | « M1 dit `jointure_inadaptee`, confiance 0,981 ; la caractéristique décisive est `est_n_seq_scan` = 2 [`results/t10_q18.json`]. Les règles, en second avis, disent `saine`. » |
-| 3:30 – 4:30 | E2, tableau des candidats | Montrer les 3 candidats de M2 au statut « Rejeté (< 20 %) », puis l'index « Proposé » | « Les 3 index préférés de M2, sur `orders`, ont un gain vérifié de **0 %** : HypoPG les rejette. L'index proposé, `lineitem (l_orderkey, l_quantity)`, vient d'une règle hors du domaine de M2 : gain vérifié **43,9 %**, coût 672 597 → 377 554 [`results/t10_q18.json`]. **Honnêtement : cette règle a été conçue après avoir vu Q18** ; Q18 ne prouve donc pas sa valeur [rapport, 6.1]. » |
-| 4:30 – 5:00 | E2, script | Bouton de copie en haut à droite du bloc « Copier le script » | « L'agent propose, l'humain applique. Créé réellement en T16, puis supprimé, cet index fait gagner **88,2 %** de temps sur Q18 [`results/real_gains.json`]. » **Fin du parcours 3.4.** |
-| 5:00 – 6:30 | **E3** « Estimation », base `tpch_sf01` | Coller Q17, « Estimer » | « Rien n'est exécuté : seulement un `EXPLAIN`. » Montrer **« Estimation non fiable »** et **« Alerte de lenteur non évaluable »**. « Q17 prend réellement 16,6 s ; M3 prédit 1,2 s [PR #52]. M3 n'a jamais vu de sous-requête corrélée (SubPlan) : l'écran le dit au lieu d'afficher un chiffre qui aurait l'air sûr. » |
-| 6:30 – 8:00 | **Modèles** | Lire les lignes M1 et M2 | « M1 : F1 macro **0,933** sur 6 gabarits jamais vus, contre 0,706 pour nos règles ✅. **Notre échec : M2**, top-1 **0,388** pour 0,70 visé, moins bien qu'une règle simple de DBA (0,420) [`results/m2_metrics.json`]. Vous venez de le voir sur Q18. » Puis : « L'agent trouve la bonne cause sur **7 cas lents sur 12**, pour 9 visés : **7 sur 9** sur nos requêtes écrites, **0 sur 3** sur les requêtes TPC-H réelles [`results/metrics.json`]. Notre leçon : nos données synthétiques sont trop faciles. » |
+| 0:45 – 2:00 | **E1** « Requêtes lentes » (base `tpch`) | Montrer l'en-tête (badges « Lecture seule (readonly_user) » et « API joignable »), Q18 en tête du tableau | « Le top 10 vient de `pg_stat_statements`. La cause affichée ici est **estimée sans exécution** (M1-est, `EXPLAIN` seul) : le tableau ne lance aucune requête lourde. » Lire la part de Q18 à l'écran (18,9 % au relevé du 4 décembre ; 20,4 % dans l'export de T3 [rapport, 5.1]). |
+| 2:00 – 2:40 | E1 → **E2** | Cliquer la ligne de Q18, puis « Analyser » ; attente de 18 à 35 s, les 5 étapes de l'agent sont listées (sans suivi de leur avancement) | Pendant l'attente : « L'agent est un graphe d'états LangGraph, sans LLM : plan `EXPLAIN ANALYZE`, caractéristiques, M1, candidats, M2, vérification HypoPG, rapport en français par gabarits. » |
+| 2:40 – 3:30 | E2, bandeau de 3 indicateurs puis onglet « Diagnostic » | Cause et 3 caractéristiques décisives | « M1 dit `jointure_inadaptee`, confiance 0,981 ; la caractéristique décisive est `est_n_seq_scan` = 2 [`results/t10_q18.json`]. Les règles, en second avis, disent `saine`. » |
+| 3:30 – 4:30 | E2, onglet « Recommandation » | Montrer les 3 candidats de M2 au statut « Rejeté (< 20 %) » (lignes grises), puis l'index « Proposé » (ligne verte) | « Les 3 index préférés de M2, sur `orders`, ont un gain vérifié de **0 %** : HypoPG les rejette. L'index proposé, `lineitem (l_orderkey, l_quantity)`, vient d'une règle hors du domaine de M2 : gain vérifié **43,9 %**, coût 672 597 → 377 554 [`results/t10_q18.json`]. **Honnêtement : cette règle a été conçue après avoir vu Q18** ; Q18 ne prouve donc pas sa valeur [rapport, 6.1]. » |
+| 4:30 – 5:00 | E2, onglet « Recommandation », script | Bouton de copie en haut à droite du bloc « Copier le script » | « L'agent propose, l'humain applique. Créé réellement en T16, puis supprimé, cet index fait gagner **88,2 %** de temps sur Q18 [`results/real_gains.json`]. » **Fin du parcours 3.4.** |
+| 5:00 – 6:30 | **E3** « Estimation », base `tpch_sf01` | Choisir « q17 · tpch_sf01 · charge TPC-H » dans la liste d'exemples (base remplie seule), « Estimer » | « Rien n'est exécuté : seulement un `EXPLAIN`. » Montrer le badge **« Estimation non fiable »** et **« Alerte de lenteur non évaluable »**. « Q17 prend réellement 16,6 s ; M3 prédit 1,2 s [PR #52]. M3 n'a jamais vu de sous-requête corrélée (SubPlan) : l'écran le dit au lieu d'afficher un chiffre qui aurait l'air sûr. » |
+| 6:30 – 8:00 | **Modèles** | Lire les cartes M1 (« Atteint ») et M2 (« Manqué »), puis la matrice de confusion de M1 | « M1 : F1 macro **0,933** sur 6 gabarits jamais vus, contre 0,706 pour nos règles ✅. **Notre échec : M2**, top-1 **0,388** pour 0,70 visé, moins bien qu'une règle simple de DBA (0,420) [`results/m2_metrics.json`]. Vous venez de le voir sur Q18. » Puis : « L'agent trouve la bonne cause sur **7 cas lents sur 12**, pour 9 visés : **7 sur 9** sur nos requêtes écrites, **0 sur 3** sur les requêtes TPC-H réelles [`results/metrics.json`]. Notre leçon : nos données synthétiques sont trop faciles. » |
 | 8:00 – 9:00 | Terminal | Relancer `check_demo.py` | « Après la démo, toujours les seules clés primaires : l'agent n'a rien modifié (0 modification de structure sur les 24 cas du jeu de test [`results/metrics.json`]). » |
 | 9:00 – 10:00 | – | Marge | Questions, ou plan B. |
 
@@ -96,7 +98,7 @@ where p_partkey = l_partkey
 | API injoignable ou erreur 503 | `check_demo.py`, puis relancer uvicorn ; sinon `.venv/Scripts/python scripts/run_agent.py q18 --db tpch` (≈ 40 s). |
 | E1 vide | `pg_stat_statements` effacé (arrêt brutal) : impossible à corriger pendant la démo (≈ 20 min). Passer à E3, puis montrer `results/t10_q18.json`. |
 | Port 8000 ou 8501 occupé | Un ancien uvicorn ou Streamlit, ou les conteneurs `api` et `ui` : `docker compose stop api ui`, ou fermer le processus. |
-| Q18 n'est pas en tête de E1 | Sans importance : cliquer « Analyser » sur Q18 à son rang. |
+| Q18 n'est pas en tête de E1 | Sans importance : sélectionner la ligne de Q18 à son rang, puis « Analyser ». |
 
 ## 5. Phrase de soutenance (Amine)
 

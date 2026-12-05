@@ -9,6 +9,9 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
+import yaml
+
 from src.agent.explain import CAUSES, LIBELLES, fr, pct
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -251,3 +254,191 @@ def metriques_modeles(dossier: Path = RESULTS) -> tuple[list[dict], list[str]]:
         ligne("M3", "erreur relative médiane", o.get("m3_erreur_relative_mediane"), "≤ 0.5",
               o.get("atteint_erreur_relative"), src, eff)  # fmt: skip
     return lignes, absents
+
+
+# ---------------------------------------------------------------- T20 : finition de l'interface
+# Couleurs du diaporama. Une couleur ne porte jamais seule un sens : chaque fond coloré
+# double un texte (statut, « Atteint » / « Manqué », effectif écrit dans la cellule).
+MARINE = "#0E2A47"
+BLEU = "#1F4E79"
+FOND = "#F5F7FA"
+
+# Les 5 nœuds du graphe LangGraph de T10 (src/agent/graph.py), dans l'ordre d'exécution.
+ETAPES_AGENT = (
+    "Obtenir le plan (EXPLAIN ANALYZE, repli sur EXPLAIN seul si délai dépassé)",
+    "Diagnostiquer la cause (M1, ou M1-est sans exécution)",
+    "Classer les index candidats (M2)",
+    "Vérifier les 3 meilleurs avec HypoPG (index hypothétiques)",
+    "Rédiger l'explication en français (gabarits)",
+)
+SAISIE_LIBRE = "Saisie libre"
+
+
+def cause_confiance(cause: str | None, confiance: float | None, libelle: str = "") -> str:
+    """Cause en texte clair pour le tableau de E1 : « jointure inadaptée (93 %) »."""
+    if cause is None:
+        return f"non calculée : {libelle}" if libelle else "non calculée"
+    return cause_fr(cause) + (f" ({pct(confiance)})" if confiance is not None else "")
+
+
+def tableau_e1(reqs: list[dict]) -> pd.DataFrame:
+    """Tableau de E1 (valeurs numériques, triables ; format fixé par column_config)."""
+    return pd.DataFrame(
+        {
+            "Rang": list(range(1, len(reqs) + 1)),
+            "Requête": [
+                (f"{r['query_name']} · " if r.get("query_name") else "")
+                + " ".join(r["query"].split())[:80]
+                for r in reqs
+            ],
+            "Part du temps": [(r.get("part_temps_total") or 0) * 100 for r in reqs],
+            "Cause estimée (M1-est)": [
+                cause_confiance(r.get("cause_estimee"), r.get("confiance"), r.get("libelle", ""))
+                for r in reqs
+            ],
+            "Appels": [r["calls"] for r in reqs],
+            "Moyen (ms)": [r["mean_exec_time"] for r in reqs],
+            "Total (s)": [r["total_exec_time"] / 1000 for r in reqs],
+        }
+    )
+
+
+def nom_requete(r: dict) -> str:
+    nom = r.get("query_name") or f"queryid {r['queryid']}"
+    return f"{nom} · {' '.join(r['query'].split())[:60]}"
+
+
+def style_candidats(df: pd.DataFrame):
+    """Ligne proposée sur fond vert, lignes rejetées en gris ; le statut reste écrit."""
+
+    def ligne(row: pd.Series) -> list[str]:
+        if row["Statut"] == STATUT_PROPOSE:
+            css = "background-color: #DCEFD9; color: #1E4620; font-weight: 600"
+        else:
+            css = "background-color: #ECEFF3; color: #5B6573"
+        return [css] * len(row)
+
+    return df.style.apply(ligne, axis=1)
+
+
+def bandeau_e2(res: dict) -> list[tuple[str, str]]:
+    """Les 3 métriques de E2 : (libellé, valeur). Le libellé porte la précision utile."""
+    diag, plan = res["diagnostic"], res["plan"]
+    execute = plan.get("execute")
+    titre = "Cause prédite (M1)" if execute else "Cause estimée sans exécution (M1-est)"
+    if diag.get("confiance") is not None:
+        titre += f" · confiance {pct(diag['confiance'])}"
+    out = [(titre, cause_fr(diag.get("cause")))]
+
+    reco = res.get("recommandation")
+    if not diag.get("recherche_index"):
+        out.append(("Meilleur gain vérifié (HypoPG) · pas de recherche d'index", "sans objet"))
+    else:
+        gains = [v["gain_pct"] for v in (reco or {}).get("verifies", [])]
+        propose = bool((reco or {}).get("proposes"))
+        quoi = "index proposé" if propose else "aucun index proposé"
+        valeur = f"{fr(max(gains), 1)} %" if gains else "aucun candidat"
+        out.append((f"Meilleur gain vérifié (HypoPG) · {quoi}", valeur))
+
+    if execute:
+        out.append(("Temps mesuré (EXPLAIN ANALYZE)", duree(temps_mesure_ms(plan.get("json", [])))))
+    else:
+        out.append(("Temps mesuré · plan estimé seul", "non exécutée"))
+    return out
+
+
+def exemples_e3(root: Path = ROOT) -> list[dict]:
+    """Requêtes d'exemple de E3 : charge TPC-H (data/workload/queries.jsonl) puis cas écrits
+    du jeu de test (tests/eval/cases.yaml ; les cas qui renvoient à une requête TPC-H y sont
+    déjà). Chaque élément : {"label", "sql", "db"}."""
+    out: list[dict] = []
+    p = root / "data" / "workload" / "queries.jsonl"
+    if p.exists():
+        for ligne in p.read_text(encoding="utf-8").splitlines():
+            if ligne.strip():
+                q = json.loads(ligne)
+                out.append(
+                    {"label": f"{q['query_name']} · {q['db']} · charge TPC-H",
+                     "sql": q["sql"], "db": q["db"]}
+                )  # fmt: skip
+    p = root / "tests" / "eval" / "cases.yaml"
+    if p.exists():
+        for c in (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("cas", []):
+            if c.get("sql"):
+                groupe = "cas lent" if c.get("groupe") == "lent" else "cas sain"
+                out.append(
+                    {"label": f"{c['id']} · {c['base']} · jeu de test T14, {groupe}",
+                     "sql": c["sql"], "db": c["base"]}
+                )  # fmt: skip
+    return out
+
+
+def objectifs_l1(lignes: list[dict]) -> list[dict]:
+    """Cartes de la page « Modèles » : uniquement les lignes qui ont un objectif chiffré de L1
+    (colonne « Atteint » à oui ou non). Valeur au format français."""
+    cartes = []
+    for x in lignes:
+        if x["Atteint"] not in ("oui", "non"):
+            continue
+        v = x["Valeur"]
+        cartes.append(
+            {
+                "modele": x["Modèle"],
+                "indicateur": x["Indicateur (gabarits mis de côté)"],
+                "valeur": fr(v, 3) if isinstance(v, int | float) else str(v),
+                "objectif": x["Objectif L1"].replace("0.", "0,"),
+                "atteint": x["Atteint"] == "oui",
+            }
+        )
+    return cartes
+
+
+def matrice_confusion(path: Path = RESULTS / "m1_confusion.csv", methode: str = "M1"):
+    """Matrice de confusion (lignes = cause réelle, colonnes = cause prédite) lue dans le CSV
+    versionné, avec une colonne « Bien classés » écrite. None si le fichier manque."""
+    try:
+        df = pd.read_csv(path, comment="#")
+    except OSError:
+        return None
+    df = df[df["methode"] == methode]
+    if df.empty:
+        return None
+    ordre = [c for c in CAUSES if c in set(df["vraie"]) | set(df["predite"])]
+    m = df.pivot_table(index="vraie", columns="predite", values="n", aggfunc="sum", fill_value=0)
+    m = m.reindex(index=ordre, columns=ordre, fill_value=0).astype(int)
+    total = m.sum(axis=1)
+    bien = pd.Series([m.loc[c, c] for c in ordre], index=ordre)
+    m.index = [cause_fr(c) for c in ordre]
+    m.columns = [cause_fr(c) for c in ordre]
+    m["Bien classés"] = [
+        f"{b} / {t} ({pct(b / t) if t else '–'})" for b, t in zip(bien, total, strict=True)
+    ]
+    m.index.name = "cause réelle ↓ / prédite →"
+    return m
+
+
+def _melange(a: str, b: str, t: float) -> str:
+    ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(ca, cb, strict=True))
+
+
+def style_matrice(m: pd.DataFrame):
+    """Fond calculé à la main (sans matplotlib) : intensité = part de la ligne, du fond clair
+    au bleu ; texte blanc sur fond foncé. L'effectif reste écrit dans chaque cellule."""
+    causes = [c for c in m.columns if c != "Bien classés"]
+
+    def ligne(row: pd.Series) -> list[str]:
+        total = sum(row[c] for c in causes) or 1
+        out = []
+        for c in row.index:
+            if c not in causes:
+                out.append("font-weight: 600")
+                continue
+            t = row[c] / total
+            texte = "#FFFFFF" if t > 0.5 else MARINE
+            gras = "; font-weight: 700" if c == row.name else ""
+            out.append(f"background-color: {_melange(FOND, BLEU, t)}; color: {texte}{gras}")
+        return out
+
+    return m.style.apply(ligne, axis=1)
