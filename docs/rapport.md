@@ -15,9 +15,9 @@
 
 **Version rendue :** v1.0 (étiquette Git `v1.0`, posée après la fusion de ce rapport)
 
-**Enseignant :** [NOM]
+**Enseignant :** Abderrahim Larhlimi
 
-**Date :** [JJ/MM/AAAA]
+**Date :** 07/12/2026
 
 
 ---
@@ -735,8 +735,8 @@ L'objectif de L1 est atteint sur les gabarits mis de côté, mais ces plans vien
 
 | Membre | Fonctionnalités et parties réalisées | Sections du rapport | Part (%) |
 |---|---|---|---|
-| Amine Bouifalane | T1 base et `readonly_user` (PR #8), L1 (PR #9), L3 (PR #19, #33), T4 prototype et règles (PR #34), T6 caractéristiques (PR #48), T7 M1 et M1-est (PR #49), T9 M2 (PR #50), T10 agent (PR #53), T12 interface (PR #55), T16 gains réels et analyse des erreurs (PR #58), T17 démonstration (PR #60) ; relecture des PR de Wissal | 1, 2, 4, 5.1, 5.3, 7.3, 8 | [X] % |
-| Wissal Faquih | Mise en place du dépôt (PR #1 à #6), T2 TPC-H (PR #30, #35), T3 charge (PR #31, #42), L2 (PR #32), L4 (PR #38), coordination (PR #39, #41), T5 D1 (PR #46), T8 D2 (PR #47), T15 M3 (PR #52), T11 API (PR #54), T13 Docker et CI (PR #56), T14 jeu de test et `eval.py` (PR #57), T18 rapport, README, fiches (PR #59, ce rapport) ; relecture des PR d'Amine | 3, 5.2, 6, 7.1, 7.2, 9, 10, annexes | [Y] % |
+| Amine Bouifalane | T1 base et `readonly_user` (PR #8), L1 (PR #9), L3 (PR #19, #33), T4 prototype et règles (PR #34), T6 caractéristiques (PR #48), T7 M1 et M1-est (PR #49), T9 M2 (PR #50), T10 agent (PR #53), T12 interface (PR #55), T16 gains réels et analyse des erreurs (PR #58), T17 démonstration (PR #60) ; relecture des PR de Wissal | 1, 2, 4, 5.1, 5.3, 7.3, 8 | 50 % |
+| Wissal Faquih | Mise en place du dépôt (PR #1 à #6), T2 TPC-H (PR #30, #35), T3 charge (PR #31, #42), L2 (PR #32), L4 (PR #38), coordination (PR #39, #41), T5 D1 (PR #46), T8 D2 (PR #47), T15 M3 (PR #52), T11 API (PR #54), T13 Docker et CI (PR #56), T14 jeu de test et `eval.py` (PR #57), T18 rapport, README, fiches (PR #59, ce rapport) ; relecture des PR d'Amine | 3, 5.2, 6, 7.1, 7.2, 9, 10, annexes | 50 % |
 
 ### 9.3 Difficultés rencontrées
 
