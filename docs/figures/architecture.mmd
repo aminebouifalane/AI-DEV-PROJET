@@ -1,0 +1,50 @@
+flowchart TB
+    user(["Utilisateur<br/>développeur back-end ou DBA junior"])
+
+    subgraph compose["Docker Compose : 3 services"]
+        ui["Interface Streamlit (ui, port 8501)<br/>E1 · E2 · E3 · page Modèles"]
+        api["API FastAPI (api, port 8000)<br/>/slow-queries · /analyze/{queryid}<br/>/recommend/{queryid} · /estimate"]
+
+        subgraph agent["Agent LangGraph : graphe d'états, sans LLM"]
+            agent_graph["obtenir_plan → diagnostiquer → classer_candidats<br/>→ verifier_hypopg → rediger"]
+            subgraph tools["Outils en lecture seule (src/agent/tools.py)"]
+                direction LR
+                t1["get_slow_queries"]
+                t2["get_schema"]
+                t3["run_explain"]
+                t4["extract_features"]
+                t5["list_index_candidates<br/>sqlglot"]
+                t6["test_hypothetical_index<br/>HypoPG + hypopg_reset"]
+            end
+            subgraph models["Modèles LightGBM chargés au démarrage"]
+                direction LR
+                m1["M1 · M1-est<br/>cause, 6 classes"]
+                m2["M2<br/>gain d'un index"]
+                m3["M3<br/>log du temps"]
+                rules["Règles de T4<br/>second avis"]
+            end
+            tpl["Gabarits d'explication<br/>texte français déterministe"]
+        end
+
+        subgraph db["db : PostgreSQL 16 + pg_stat_statements + HypoPG"]
+            ro{{"readonly_user<br/>lecture seule, aucun droit CREATE"}}
+            pg[("tpch (SF 1) · tpch_sf01 (SF 0,1)")]
+        end
+    end
+
+    files[("models/*.joblib<br/>data/workload/queries.jsonl")]
+    train["Pipeline hors ligne (DB_ADMIN_URL)<br/>generate_d1 · generate_d2 · train_m1/m2/m3"]
+    ci["GitHub Actions<br/>ruff · pytest · base db/ · non-régression M1 · images"]
+
+    user --> ui
+    ui -->|"HTTP, JSON"| api
+    api --> agent_graph
+    agent_graph --> tools
+    agent_graph --> models
+    agent_graph --> tpl
+    files -->|"chargés au démarrage"| models
+    tools -->|"DB_URL"| ro
+    ro --> pg
+    train -->|"produit"| files
+    train -.->|"lit les plans"| pg
+    ci -.->|"construit et teste"| compose

@@ -106,6 +106,14 @@ par connexion (PR #54).
 npx @marp-team/marp-cli docs/diaporama.md --pdf
 ```
 
+- Rapport : [`docs/rapport.md`](docs/rapport.md), export en PDF (`docs/rapport.pdf`) par Edge ou Chrome en mode
+  headless, sans téléchargement :
+
+```bash
+pip install markdown==3.11.4
+python scripts/rapport_pdf.py
+```
+
 ## Lancer les tests
 
 ```bash
