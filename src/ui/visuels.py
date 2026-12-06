@@ -126,7 +126,7 @@ html {{ font-size: 18px !important; }}
 :root {{ --ag-fond: {fond}; --ag-carte: {carte}; --ag-bordure: {bordure}; --ag-texte: {texte};
   --ag-texte2: {texte2}; --ag-accent: {accent}; --ag-bon: {bon}; --ag-attention: {attention};
   --ag-probleme: {probleme}; --ag-eteint: {eteint}; }}
-.block-container {{ padding-top: 1.5rem; max-width: 100%; }}
+.block-container {{ padding-top: 4rem; max-width: 100%; }}
 h1 {{ font-size: 2.3rem !important; }}
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stAlert"] > div,
 [data-testid="stExpander"] details, [data-testid="stDataFrame"] {{ border-radius: 12px; }}
@@ -270,7 +270,8 @@ def texte(v: object) -> str:
     """Texte affichable : « — » à la place de None ou d'une chaîne vide, HTML échappé."""
     if v is None or (isinstance(v, str) and not v.strip()):
         return VIDE
-    return html.escape(str(v), quote=False)
+    # Espace insécable avant « % » : jamais « 98 » en fin de ligne et « % » à la suivante.
+    return html.escape(str(v), quote=False).replace(" %", " %")
 
 
 def barre_etat(db: str, api_ok: bool, detail: str, etat: str, heure: str | None) -> str:

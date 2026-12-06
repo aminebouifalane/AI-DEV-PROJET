@@ -258,6 +258,10 @@ def ecran_e2(db: str, queryid: int) -> None:
         unsafe_allow_html=True,
     )
 
+    for col, (libelle, valeur) in zip(st.columns(3), bandeau_e2(res), strict=True):
+        with col.container(border=True):
+            st.metric(libelle, valeur)
+
     e1 = st.session_state.get("e1", {}).get(db)
     n_lentes = len(e1["requetes"]) if e1 else None
     principal, colonne_journal = st.columns([3, 1], gap="medium")
@@ -268,11 +272,8 @@ def ecran_e2(db: str, queryid: int) -> None:
 
 
 def details_e2(res: dict) -> None:
-    """Bandeau de métriques et onglets de E2 (Recommandation, Diagnostic, Plan)."""
+    """Onglets de E2 (Recommandation, Diagnostic, Plan)."""
     diag, plan = res["diagnostic"], res["plan"]
-    for col, (libelle, valeur) in zip(st.columns(3), bandeau_e2(res), strict=True):
-        with col.container(border=True):
-            st.metric(libelle, valeur)
 
     reco_tab, diag_tab, plan_tab = st.tabs(["Recommandation", "Diagnostic", "Plan"])
 

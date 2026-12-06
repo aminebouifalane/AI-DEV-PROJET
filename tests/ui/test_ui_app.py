@@ -381,7 +381,8 @@ def test_e2_bandeau_onglets_et_etapes_de_l_agent():
     assert chemin.count('class="ag-etape ag-on"') == 5
     noms = re.findall(r'<span class="ag-num">(\d)</span>([^<]+)</div>', chemin)
     assert noms == [(str(i), n) for i, n in enumerate(NOMS_ETAPES, 1)]  # 5 nœuds, dans l'ordre
-    assert "jointure inadaptée (98 %) · M1" in chemin and "meilleur gain 43,9 %" in chemin
+    nbsp = " "  # espace insécable avant « % » (T21)
+    assert f"jointure inadaptée (98{nbsp}%) · M1" in chemin and f"gain 43,9{nbsp}%" in chemin
 
 
 def test_e2_bandeau_sans_execution_ni_proposition():

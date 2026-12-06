@@ -305,3 +305,8 @@ def test_carte_m3_fiable_et_non_fiable():
     html = carte_m3_html(est | {"fiable": False, "bas_ms": None})
     assert "Estimation non fiable" in html and "non-fiable" in html and "— à 3,2 s" in html
     assert "None" not in carte_m3_html({})
+
+
+def test_pourcentage_jamais_coupe_en_fin_de_ligne():
+    assert texte("confiance 98 %") == "confiance 98 %"
+    assert "98 %" in chemin_html(etapes_agent(reponse_q18()))
