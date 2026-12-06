@@ -184,6 +184,18 @@ h1 {{ font-size: 2.3rem !important; }}
 .ag-sous-titre {{ color: var(--ag-texte2); font-size: .95rem; margin-top: .2rem; }}
 @media (max-width: 900px) {{ .ag-chemin {{ flex-direction: column; gap: .5rem; }}
   .ag-lien {{ display: none; }} }}
+.ag-journal {{ background: var(--ag-carte); border: 1px solid var(--ag-bordure);
+  border-radius: 12px; padding: .9rem 1.1rem; }}
+.ag-journal h4 {{ margin: 0 0 .5rem; font-size: 1.05rem; color: var(--ag-accent); }}
+.ag-journal ol {{ list-style: none; margin: 0; padding: 0; }}
+.ag-journal li {{ position: relative; padding: .45rem 0 .45rem 1.3rem; margin: 0;
+  border-top: 1px solid var(--ag-bordure); line-height: 1.4; color: var(--ag-texte);
+  animation: ag-fondu .6s ease-out both; }}
+.ag-journal li:first-child {{ border-top: none; }}
+.ag-journal li::before {{ content: ""; position: absolute; left: .1rem; top: .95rem;
+  width: .5rem; height: .5rem; border-radius: 50%; background: var(--ag-accent); }}
+@keyframes ag-fondu {{ from {{ opacity: 0; transform: translateY(.3rem); }}
+  to {{ opacity: 1; transform: none; }} }}
 @media (prefers-reduced-motion: reduce) {{
   *, *::before, *::after {{ animation: none !important; transition: none !important; }}
 }}
@@ -324,3 +336,71 @@ def chemin_html(etapes: list[dict]) -> str:
             f'<div class="ag-res">{texte(e["resultat"])}</div></div>'
         )
     return '<div class="ag-chemin">' + "".join(morceaux) + "</div>"
+
+
+# ---------------------------------------------------------------- E2 : journal de l'agent
+
+TITRE_JOURNAL = "Ce que fait l'agent"
+DELAI_PHRASE_S = 0.6
+
+
+def journal(res: dict, n_lentes: int | None = None) -> list[str]:
+    """Phrases du journal, toutes faites et remplies par les valeurs de la réponse de
+    /recommend (et du nombre de requêtes de E1 s'il est connu). Rien n'est inventé : une
+    phrase dont la valeur manque n'est pas écrite."""
+    out: list[str] = []
+    if n_lentes is not None:
+        s = "s" if n_lentes > 1 else ""
+        out.append(f"J'ai trouvé {n_lentes} requête{s} lente{s}.")
+    plan = res.get("plan") or {}
+    if plan.get("mode"):
+        if plan.get("execute"):
+            t = duree(temps_mesure_ms(plan.get("json", [])))
+            out.append(f"J'ai exécuté la requête avec {plan['mode']} : elle a pris {t}.")
+        else:
+            out.append("Je n'ai pas exécuté la requête : plan estimé par EXPLAIN seul.")
+    diag = res.get("diagnostic") or {}
+    if diag.get("cause"):
+        phrase = f"Cause probable : {cause_fr(diag['cause'])}"
+        if diag.get("confiance") is not None:
+            phrase += f" (confiance {pct(diag['confiance'])})"
+        phrase += "."
+        regles = (diag.get("regles") or {}).get("cause")
+        if regles:
+            phrase += f" Mes règles disent : {cause_fr(regles)}."
+        out.append(phrase)
+        if not diag.get("recherche_index"):
+            out.append("Un index ne corrige pas cette cause : je n'en cherche pas.")
+    reco = res.get("recommandation")
+    if reco is not None:
+        verifies = reco.get("verifies") or []
+        if verifies:
+            k = len(verifies)
+            meilleur = max(v["gain_pct"] for v in verifies)
+            out.append(
+                f"J'ai testé {k} index imaginaire{'s' if k > 1 else ''} avec HypoPG. "
+                f"Le meilleur fait gagner {fr(meilleur, 1)} %."
+            )
+        else:
+            out.append("Je n'ai trouvé aucun index candidat à tester.")
+        seuil = fr(reco.get("seuil_gain_pct", 20))
+        proposes = reco.get("proposes") or []
+        if proposes:
+            p = max(proposes, key=lambda x: x["gain_pct"])
+            out.append(
+                f"Je recommande {p['ddl'].rstrip(';')} (gain vérifié {fr(p['gain_pct'], 1)} %, "
+                f"au-dessus de {seuil} %)."
+            )
+            out.append("Je ne crée rien moi-même : le script est à appliquer par un humain.")
+        else:
+            out.append(f"Aucun index ne dépasse {seuil} % : je ne recommande rien.")
+    return out
+
+
+def journal_html(phrases: list[str]) -> str:
+    """Colonne « Ce que fait l'agent » : les phrases apparaissent l'une après l'autre."""
+    items = "".join(
+        f'<li style="animation-delay: {i * DELAI_PHRASE_S:.1f}s">{texte(p)}</li>'
+        for i, p in enumerate(phrases)
+    )
+    return f'<div class="ag-journal"><h4>{TITRE_JOURNAL}</h4><ol>{items}</ol></div>'

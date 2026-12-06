@@ -57,6 +57,8 @@ from src.ui.visuels import (  # noqa: E402
     chemin_html,
     css,
     etapes_agent,
+    journal,
+    journal_html,
     marque,
     theme_actif,
 )
@@ -246,13 +248,24 @@ def ecran_e2(db: str, queryid: int) -> None:
             return
         cache[(db, queryid)] = res
     res = cache[(db, queryid)]
-    diag, plan = res["diagnostic"], res["plan"]
     st.caption(f"queryid {queryid} · {res.get('source', '')} · base `{db}`")
     st.markdown(
         f'<div class="ag-sous-titre">{TITRE_CHEMIN}</div>{chemin_html(etapes_agent(res))}',
         unsafe_allow_html=True,
     )
 
+    e1 = st.session_state.get("e1", {}).get(db)
+    n_lentes = len(e1["requetes"]) if e1 else None
+    principal, colonne_journal = st.columns([3, 1], gap="medium")
+    with colonne_journal:
+        st.markdown(journal_html(journal(res, n_lentes)), unsafe_allow_html=True)
+    with principal:
+        details_e2(res)
+
+
+def details_e2(res: dict) -> None:
+    """Bandeau de métriques et onglets de E2 (Recommandation, Diagnostic, Plan)."""
+    diag, plan = res["diagnostic"], res["plan"]
     for col, (libelle, valeur) in zip(st.columns(3), bandeau_e2(res), strict=True):
         with col.container(border=True):
             st.metric(libelle, valeur)

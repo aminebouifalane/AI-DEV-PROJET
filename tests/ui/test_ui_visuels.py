@@ -27,6 +27,8 @@ from src.ui.visuels import (
     contraste,
     css,
     etapes_agent,
+    journal,
+    journal_html,
     logo,
     marque,
     texte,
@@ -185,3 +187,57 @@ def test_chemin_s_allume_une_etape_apres_l_autre():
 def test_reponse_vide_tout_gris():
     html = chemin_html(etapes_agent({}))
     assert html.count("ag-off") == 5 + 4 and "None" not in html
+
+
+# ---------------------------------------------------------------- E2 : journal de l'agent
+
+
+def test_journal_q18_phrases_remplies_par_les_vraies_valeurs():
+    assert journal(reponse_q18(), n_lentes=10) == [
+        "J'ai trouvé 10 requêtes lentes.",
+        "J'ai exécuté la requête avec EXPLAIN ANALYZE : elle a pris 32,9 s.",
+        "Cause probable : jointure inadaptée (confiance 98 %). Mes règles disent : requête saine.",
+        "J'ai testé 4 index imaginaires avec HypoPG. Le meilleur fait gagner 43,9 %.",
+        "Je recommande CREATE INDEX ON lineitem (l_orderkey, l_quantity) "
+        "(gain vérifié 43,9 %, au-dessus de 20 %).",
+        "Je ne crée rien moi-même : le script est à appliquer par un humain.",
+    ]
+
+
+def test_journal_aucun_index_au_dessus_du_seuil():
+    r = reponse_q18()
+    r["recommandation"]["proposes"] = []
+    phrases = journal(r)
+    assert phrases[-1] == "Aucun index ne dépasse 20 % : je ne recommande rien."
+    assert not any(p.startswith("J'ai trouvé") for p in phrases)  # n inconnu : pas de phrase
+
+
+def test_journal_sans_execution_ni_recherche_d_index():
+    r = reponse_q18()
+    r |= {"candidats": None, "recommandation": None}
+    r["plan"] |= {"mode": "EXPLAIN", "execute": False}
+    r["diagnostic"] |= {"cause": "tri_disque", "confiance": 0.5, "regles": None,
+                        "recherche_index": False}  # fmt: skip
+    assert journal(r, n_lentes=1) == [
+        "J'ai trouvé 1 requête lente.",
+        "Je n'ai pas exécuté la requête : plan estimé par EXPLAIN seul.",
+        "Cause probable : tri sur disque (confiance 50 %).",
+        "Un index ne corrige pas cette cause : je n'en cherche pas.",
+    ]
+
+
+def test_journal_un_seul_index_et_aucun_candidat():
+    r = reponse_q18()
+    r["recommandation"]["verifies"] = r["recommandation"]["verifies"][:1]
+    r["recommandation"]["proposes"] = []
+    assert "J'ai testé 1 index imaginaire avec HypoPG. Le meilleur fait gagner 0,0 %." in journal(r)
+    r["recommandation"]["verifies"] = []
+    assert "Je n'ai trouvé aucun index candidat à tester." in journal(r)
+
+
+def test_journal_html_fondu_une_phrase_apres_l_autre():
+    html = journal_html(["Une.", "Deux <b>.", "Trois."])
+    assert "Ce que fait l'agent" in html and "Deux &lt;b&gt;." in html
+    assert re.findall(r"animation-delay: ([\d.]+)s", html) == ["0.0", "0.6", "1.2"]
+    assert "@keyframes ag-fondu" in css()
+    assert journal_html(journal({})).count("<li") == 0
