@@ -7,6 +7,7 @@ Parcours 3.4 : E1 → « Analyser » Q18 → E2 → script → retour E1 ; puis 
 
 import copy
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,7 @@ from src.ui.format import (
     style_matrice,
     tableau_candidats,
 )
+from src.ui.visuels import NOMS_ETAPES
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = str(ROOT / "src" / "ui" / "app.py")
@@ -267,7 +269,7 @@ def test_e3_estimation_non_fiable_affichee():
     assert not at.exception
     assert fake.appels[-1] == ("estimate", "SELECT 1", "tpch_sf01")
     t = textes(at)
-    carte = next(m.value for m in at.markdown if "ag-m3" in m.value)  # T21 : carte M3
+    carte = next(m.value for m in at.markdown if 'class="ag-carte ag-m3' in m.value)  # T21
     assert "Temps prévu par M3" in carte and "environ 1,2 s" in carte
     assert "447 ms à 3,2 s" in carte and "Estimation non fiable" in carte
     assert "Requête non exécutée" in t and "machine d'entraînement" in t
@@ -329,7 +331,7 @@ def test_e3_requete_refusee_par_l_api():
     fake.erreur = ApiError(422, "entrée refusée (422) : seule une requête SELECT est acceptée")
     at = _e3(at, "DELETE FROM orders")
     assert "entrée refusée (422)" in at.error[0].value
-    assert not at.metric and not any("ag-m3" in m.value for m in at.markdown)
+    assert not at.metric and not any('class="ag-carte ag-m3' in m.value for m in at.markdown)
 
 
 def test_page_modeles_lit_les_metriques_versionnees():
@@ -377,6 +379,8 @@ def test_e2_bandeau_onglets_et_etapes_de_l_agent():
     chemin = next(m.value for m in at.markdown if 'class="ag-chemin"' in m.value)
     assert "Résultats de l'analyse, étape par étape" in chemin
     assert chemin.count('class="ag-etape ag-on"') == 5
+    noms = re.findall(r'<span class="ag-num">(\d)</span>([^<]+)</div>', chemin)
+    assert noms == [(str(i), n) for i, n in enumerate(NOMS_ETAPES, 1)]  # 5 nœuds, dans l'ordre
     assert "jointure inadaptée (98 %) · M1" in chemin and "meilleur gain 43,9 %" in chemin
 
 
@@ -396,6 +400,9 @@ def test_e2_erreur_statut_en_erreur():
     fake.erreur = ApiError(503, "service indisponible (503) : base injoignable")
     at = analyser(at)
     assert at.status[0].label == "Analyse interrompue (erreur)"
+    assert not any('class="ag-chemin"' in m.value for m in at.markdown)  # T21
+    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
+    assert "Interrompu (erreur)" in entete  # T21 : état de l'agent dans la barre d'état
     assert "service indisponible (503)" in at.error[0].value
 
 
