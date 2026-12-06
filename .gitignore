@@ -10,3 +10,6 @@ __pycache__/
 data/raw/
 data/d1/
 data/d2/
+
+# T22 : installeur Windows produit par Inno Setup (non versionné)
+dist/
