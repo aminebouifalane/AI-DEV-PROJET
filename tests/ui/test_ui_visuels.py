@@ -1,5 +1,8 @@
 """T21 : fonctions pures de l'identité visuelle (src/ui/visuels.py), sans Streamlit ni API."""
 
+import copy
+import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -14,13 +17,16 @@ from src.ui.visuels import (
     LECTURE_SEULE,
     LOGO,
     NOM,
+    NOMS_ETAPES,
     PALETTES,
     SOMBRE,
     SOUS_TITRE,
     TERMINE,
     barre_etat,
+    chemin_html,
     contraste,
     css,
+    etapes_agent,
     logo,
     marque,
     texte,
@@ -130,3 +136,52 @@ def test_barre_etat_api_injoignable_avec_message():
                    EN_VEILLE, None)  # fmt: skip
     assert API_KO in b and "t20-ko" in b and "ag-erreur" in b
     assert "lancer &lt;uvicorn&gt;" in b  # message échappé
+
+
+# ---------------------------------------------------------------- E2 : chemin des 5 étapes
+
+T10_Q18 = json.loads((ROOT / "results" / "t10_q18.json").read_text("utf-8"))
+
+
+def reponse_q18() -> dict:
+    """Réponse réelle de l'agent sur Q18 (T10), avec un plan exécuté de 32,9 s."""
+    r = copy.deepcopy(T10_Q18)
+    r["plan"] = r["plan"] | {"json": [{"Plan": {}, "Execution Time": 32_865.3}]}
+    return r
+
+
+def test_etapes_agent_resultats_reels_q18():
+    etapes = etapes_agent(reponse_q18())
+    assert [e["nom"] for e in etapes] == list(NOMS_ETAPES)
+    assert [e["resultat"] for e in etapes] == [
+        "EXPLAIN ANALYZE · temps mesuré 32,9 s",
+        "jointure inadaptée (98 %) · M1",
+        "15 candidats classés · 1 hors domaine",
+        "4 index testés · meilleur gain 43,9 %",
+        f"{len(T10_Q18['explication'])} phrases en français",
+    ]
+
+
+def test_etapes_sans_recherche_d_index_restent_grises():
+    r = reponse_q18()
+    r |= {"candidats": None, "recommandation": None}
+    r["plan"] |= {"mode": "EXPLAIN", "execute": False}
+    resultats = [e["resultat"] for e in etapes_agent(r)]
+    assert resultats[0] == "EXPLAIN seul · requête non exécutée"
+    assert resultats[2] is None and resultats[3] is None
+    html = chemin_html(etapes_agent(r))
+    assert html.count('class="ag-etape ag-on"') == 3 and html.count('class="ag-etape ag-off"') == 2
+    assert "None" not in html and "—" in html
+
+
+def test_chemin_s_allume_une_etape_apres_l_autre():
+    html = chemin_html(etapes_agent(reponse_q18()))
+    delais = re.findall(r'class="ag-etape [^"]+" style="animation-delay: ([\d.]+)s"', html)
+    assert [float(d) for d in delais] == [0.0, 0.45, 0.9, 1.35, 1.8]
+    assert html.count('class="ag-lien') == 4 and chr(10) not in html
+    assert "@keyframes ag-allume" in css() and "both" in css()  # état final sans animation
+
+
+def test_reponse_vide_tout_gris():
+    html = chemin_html(etapes_agent({}))
+    assert html.count("ag-off") == 5 + 4 and "None" not in html

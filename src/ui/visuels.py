@@ -16,6 +16,9 @@ import html
 import os
 from pathlib import Path
 
+from src.agent.explain import fr, pct
+from src.ui.format import cause_fr, duree, temps_mesure_ms
+
 LOGO = Path(__file__).resolve().parent / "assets" / "logo.svg"
 NOM = "Agent PostgreSQL"
 SOUS_TITRE = "Diagnostic et index, sans LLM"
@@ -159,6 +162,28 @@ h1 {{ font-size: 2.3rem !important; }}
 .ag-etat strong {{ color: var(--ag-texte); }}
 .ag-etat .ag-analyse-txt {{ color: var(--ag-accent); }}
 .ag-etat .ag-erreur {{ color: var(--ag-probleme); font-weight: 600; }}
+.ag-chemin {{ display: flex; align-items: stretch; gap: 0; margin: .4rem 0 1.2rem; }}
+.ag-etape {{ flex: 1 1 0; min-width: 0; background: var(--ag-carte);
+  border: 1px solid var(--ag-bordure); border-radius: 12px; padding: .7rem .8rem;
+  animation: ag-allume .5s ease-out both; }}
+.ag-etape.ag-on {{ border-color: var(--ag-accent); }}
+.ag-etape .ag-tete {{ display: flex; align-items: center; gap: .5rem; font-weight: 700; }}
+.ag-etape .ag-num {{ flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
+  background: var(--ag-accent); color: var(--ag-fond); }}
+.ag-etape .ag-res {{ margin-top: .35rem; font-size: .9rem; line-height: 1.35;
+  color: var(--ag-texte); overflow-wrap: anywhere; }}
+.ag-etape.ag-off {{ border-style: dashed; }}
+.ag-etape.ag-off .ag-num {{ background: var(--ag-eteint); color: var(--ag-texte); }}
+.ag-etape.ag-off .ag-tete, .ag-etape.ag-off .ag-res {{ color: var(--ag-texte2); }}
+.ag-lien {{ flex: 0 0 1.4rem; align-self: center; height: 3px; background: var(--ag-accent);
+  animation: ag-allume .5s ease-out both; }}
+.ag-lien.ag-off {{ background: var(--ag-eteint); }}
+@keyframes ag-allume {{ from {{ opacity: .15; filter: grayscale(1); }}
+  to {{ opacity: 1; filter: none; }} }}
+.ag-sous-titre {{ color: var(--ag-texte2); font-size: .95rem; margin-top: .2rem; }}
+@media (max-width: 900px) {{ .ag-chemin {{ flex-direction: column; gap: .5rem; }}
+  .ag-lien {{ display: none; }} }}
 @media (prefers-reduced-motion: reduce) {{
   *, *::before, *::after {{ animation: none !important; transition: none !important; }}
 }}
@@ -226,3 +251,76 @@ def barre_etat(db: str, api_ok: bool, detail: str, etat: str, heure: str | None)
     if not api_ok:
         bas += f'<span class="ag-erreur">{texte(detail)}</span>'
     return haut + bas + "</div>"
+
+
+# ---------------------------------------------------------------- E2 : chemin des 5 étapes
+
+# Nom court des 5 nœuds du graphe de T10 (src/agent/graph.py), dans l'ordre d'exécution.
+NOMS_ETAPES = ("Plan", "Diagnostic", "Classement M2", "Vérification HypoPG", "Explication")
+TITRE_CHEMIN = "Résultats de l'analyse, étape par étape"
+DELAI_ETAPE_S = 0.45
+
+
+def etapes_agent(res: dict) -> list[dict]:
+    """Les 5 étapes de l'agent, chacune avec son vrai résultat en une ligne, lu dans la
+    réponse de /recommend. Résultat None : l'étape n'a rien produit (affichée en gris)."""
+    plan = res.get("plan") or {}
+    diag = res.get("diagnostic") or {}
+    cands = res.get("candidats")
+    reco = res.get("recommandation")
+    expl = res.get("explication") or []
+
+    r_plan = None
+    if plan.get("mode"):
+        if plan.get("execute"):
+            r_plan = f"{plan['mode']} · temps mesuré {duree(temps_mesure_ms(plan.get('json', [])))}"
+        else:
+            r_plan = f"{plan['mode']} seul · requête non exécutée"
+
+    r_diag = None
+    if diag.get("cause"):
+        conf = diag.get("confiance")
+        r_diag = cause_fr(diag["cause"]) + (f" ({pct(conf)})" if conf is not None else "")
+        if diag.get("modele"):
+            r_diag += f" · {diag['modele']}"
+
+    r_cands = None
+    if cands is not None:
+        n = len(cands.get("candidats_m2") or [])
+        h = len(cands.get("candidats_hors_domaine") or [])
+        r_cands = f"{n} candidat{'s' if n > 1 else ''} classé{'s' if n > 1 else ''}"
+        if h:
+            r_cands += f" · {h} hors domaine"
+
+    r_hypo = None
+    if reco is not None:
+        verifies = reco.get("verifies") or []
+        k = len(verifies)
+        r_hypo = f"{k} index testé{'s' if k > 1 else ''}"
+        if verifies:
+            r_hypo += f" · meilleur gain {fr(max(v['gain_pct'] for v in verifies), 1)} %"
+
+    r_expl = None
+    if expl:
+        r_expl = f"{len(expl)} phrase{'s' if len(expl) > 1 else ''} en français"
+
+    resultats = (r_plan, r_diag, r_cands, r_hypo, r_expl)
+    return [{"nom": n, "resultat": r} for n, r in zip(NOMS_ETAPES, resultats, strict=True)]
+
+
+def chemin_html(etapes: list[dict]) -> str:
+    """Chemin horizontal de pastilles reliées ; les étapes s'allument une par une (délai
+    CSS) ; une étape sans résultat reste grise avec « — »."""
+    morceaux = []
+    for i, e in enumerate(etapes):
+        on = e["resultat"] is not None
+        etat = "ag-on" if on else "ag-off"
+        delai = f"animation-delay: {i * DELAI_ETAPE_S:.2f}s"
+        if i:
+            morceaux.append(f'<div class="ag-lien {etat}" style="{delai}"></div>')
+        morceaux.append(
+            f'<div class="ag-etape {etat}" style="{delai}">'
+            f'<div class="ag-tete"><span class="ag-num">{i + 1}</span>{texte(e["nom"])}</div>'
+            f'<div class="ag-res">{texte(e["resultat"])}</div></div>'
+        )
+    return '<div class="ag-chemin">' + "".join(morceaux) + "</div>"

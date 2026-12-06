@@ -371,10 +371,12 @@ def test_e2_bandeau_onglets_et_etapes_de_l_agent():
     assert [t.label for t in at.tabs] == ["Recommandation", "Diagnostic", "Plan"]
     statut = at.status[0]
     assert statut.label == "Analyse terminée"
-    etapes = next(m.value for m in at.markdown if m.value.startswith("1. "))
-    assert etapes.splitlines() == [f"{i}. {e}" for i, e in enumerate(ETAPES_AGENT, 1)]
     assert len(ETAPES_AGENT) == 5
-    assert "ne suit pas leur avancement" in textes(at)
+    # T21 : chemin des 5 étapes, chacune avec son vrai résultat, affiché après la réponse
+    chemin = next(m.value for m in at.markdown if 'class="ag-chemin"' in m.value)
+    assert "Résultats de l'analyse, étape par étape" in chemin
+    assert chemin.count('class="ag-etape ag-on"') == 5
+    assert "jointure inadaptée (98 %) · M1" in chemin and "meilleur gain 43,9 %" in chemin
 
 
 def test_e2_bandeau_sans_execution_ni_proposition():

@@ -26,7 +26,6 @@ import streamlit as st  # noqa: E402
 from src.agent.explain import fr, ligne_recommandation, pct  # noqa: E402
 from src.ui.client import TIMEOUT_RECOMMEND_S, ApiClient, ApiError  # noqa: E402
 from src.ui.format import (  # noqa: E402
-    ETAPES_AGENT,
     SAISIE_LIBRE,
     STATUT_PROPOSE,
     bandeau_e2,
@@ -53,8 +52,11 @@ from src.ui.visuels import (  # noqa: E402
     EN_VEILLE,
     INTERROMPU,
     TERMINE,
+    TITRE_CHEMIN,
     barre_etat,
+    chemin_html,
     css,
+    etapes_agent,
     marque,
     theme_actif,
 )
@@ -209,19 +211,15 @@ def ecran_e1(db: str) -> None:
 
 
 def appeler_agent(db: str, queryid: int) -> dict | None:
-    """/recommend sous st.status : les 5 étapes du graphe sont listées pour expliquer
-    l'attente ; l'interface ne suit pas leur avancement réel (l'API répond en une fois)."""
+    """/recommend sous st.status, avec le logo (antenne qui pulse) : l'API répond en une fois,
+    les étapes sont affichées ensuite avec leurs vrais résultats (chemin_html)."""
     erreur = None
     with st.status(
         f"L'agent analyse la requête : jusqu'à 2 min (délai de l'interface : "
         f"{TIMEOUT_RECOMMEND_S:.0f} s)…",
         expanded=True,
     ) as statut:
-        st.caption(
-            "Étapes du graphe de l'agent, listées à titre indicatif : l'interface ne suit pas "
-            "leur avancement, elle attend la réponse complète de l'API."
-        )
-        st.markdown("\n".join(f"{i}. {e}" for i, e in enumerate(ETAPES_AGENT, 1)))
+        st.markdown(marque(56, analyse=True), unsafe_allow_html=True)
         agent(ANALYSE)
         try:
             res = client().recommend(queryid, db)
@@ -250,6 +248,10 @@ def ecran_e2(db: str, queryid: int) -> None:
     res = cache[(db, queryid)]
     diag, plan = res["diagnostic"], res["plan"]
     st.caption(f"queryid {queryid} · {res.get('source', '')} · base `{db}`")
+    st.markdown(
+        f'<div class="ag-sous-titre">{TITRE_CHEMIN}</div>{chemin_html(etapes_agent(res))}',
+        unsafe_allow_html=True,
+    )
 
     for col, (libelle, valeur) in zip(st.columns(3), bandeau_e2(res), strict=True):
         with col.container(border=True):
