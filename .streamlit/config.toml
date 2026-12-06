@@ -1,12 +1,20 @@
-# T20 : thème clair lisible au vidéoprojecteur, couleurs du diaporama.
-# La taille du corps (18 px) est fixée dans src/ui/app.py (CSS) : Streamlit 1.39 n'a pas
-# d'option de taille de police dans [theme].
+# T21 : thème sombre (slate), un seul accent cyan. Le reste du style (cartes, coins de 12 px,
+# taille du corps à 18 px) est dans src/ui/visuels.py, fonction css().
+#
+# Retour au thème clair de T20 (vidéoprojecteur pâle) : lancer avec UI_THEME=clair et
+# remplacer le bloc [theme] ci-dessous par ces valeurs (ou les passer en --theme.* , voir
+# docs/demo.md) :
+#   base = "light"
+#   primaryColor = "#1F4E79"
+#   backgroundColor = "#F5F7FA"
+#   secondaryBackgroundColor = "#E3E9F1"
+#   textColor = "#0E2A47"
 [theme]
-base = "light"
-primaryColor = "#1F4E79"
-backgroundColor = "#F5F7FA"
-secondaryBackgroundColor = "#E3E9F1"
-textColor = "#0E2A47"
+base = "dark"
+primaryColor = "#22D3EE"
+backgroundColor = "#070D1A"
+secondaryBackgroundColor = "#111A2E"
+textColor = "#F1F5F9"
 font = "sans serif"
 
 [browser]

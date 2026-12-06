@@ -25,9 +25,7 @@ import streamlit as st  # noqa: E402
 from src.agent.explain import fr, ligne_recommandation, pct  # noqa: E402
 from src.ui.client import TIMEOUT_RECOMMEND_S, ApiClient, ApiError  # noqa: E402
 from src.ui.format import (  # noqa: E402
-    BLEU,
     ETAPES_AGENT,
-    MARINE,
     SAISIE_LIBRE,
     STATUT_PROPOSE,
     bandeau_e2,
@@ -49,6 +47,7 @@ from src.ui.format import (  # noqa: E402
     tableau_e1,
     temps_mesure_ms,
 )
+from src.ui.visuels import css, theme_actif  # noqa: E402
 
 PAGES = ("Requêtes lentes", "Estimation", "Modèles")
 BASES = ("tpch", "tpch_sf01")
@@ -63,28 +62,8 @@ BADGE_LECTURE_SEULE = "Lecture seule (readonly_user)"
 API_OK = "API joignable"
 API_KO = "API injoignable"
 
-# Corps à 18 px pour le vidéoprojecteur : Streamlit exprime ses tailles en rem, on fixe donc
-# la racine. Les badges de l'en-tête portent leur sens par le texte, la couleur ne fait que
-# le doubler.
-CSS = f"""
-<style>
-html {{ font-size: 18px !important; }}
-.block-container {{ padding-top: 1.5rem; max-width: 100%; }}
-h1, h2, h3 {{ color: {MARINE}; }}
-.t20-entete {{ display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
-  background: {MARINE}; color: #FFFFFF; padding: .6rem 1rem; border-radius: .5rem;
-  margin-bottom: 1rem; }}
-.t20-entete .titre {{ font-weight: 700; font-size: 1.15rem; margin-right: auto; }}
-.t20-badge {{ display: inline-block; padding: .15rem .6rem; border-radius: 1rem;
-  font-weight: 600; font-size: .9rem; border: 1px solid #FFFFFF; }}
-.t20-ro {{ background: {BLEU}; color: #FFFFFF; }}
-.t20-ok {{ background: #DCEFD9; color: #1E4620; }}
-.t20-ko {{ background: #F8D7DA; color: #721C24; }}
-[data-testid="stMetricValue"] {{ font-size: 1.8rem; }}
-[data-testid="stMetricLabel"] p {{ font-size: .95rem; }}
-.stTabs [data-baseweb="tab"] p {{ font-size: 1.05rem; font-weight: 600; }}
-</style>
-"""
+# Thème : un seul bloc CSS, produit par src/ui/visuels.css() (UI_THEME=clair : thème T20).
+THEME = theme_actif()
 
 
 def client() -> ApiClient:
@@ -435,7 +414,7 @@ def page_modeles() -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Agent d'optimisation PostgreSQL", layout="wide")
-    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(css(THEME), unsafe_allow_html=True)
     with st.sidebar:
         st.markdown("### Agent PostgreSQL")
         page = st.radio("Écran", PAGES, key="page", on_change=fermer_e2)

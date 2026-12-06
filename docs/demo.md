@@ -52,6 +52,9 @@ Puis, dans deux terminaux :
 .venv/Scripts/streamlit run src/ui/app.py         # terminal 2, http://localhost:8501
 ```
 
+**Projecteur pâle : passer au thème clair (T20)**, sans rien modifier dans les fichiers (bash) :
+`UI_THEME=clair .venv/Scripts/streamlit run src/ui/app.py --theme.base light --theme.primaryColor "#1F4E79" --theme.backgroundColor "#F5F7FA" --theme.secondaryBackgroundColor "#E3E9F1" --theme.textColor "#0E2A47"`
+
 **Chauffe (cache chaud)** : ouvrir E1, sélectionner la ligne de Q18 dans le tableau, cliquer « Analyser » une fois,
 attendre le résultat, puis revenir à E1.
 Le temps de E2 sur Q18 varie selon le cache, **de 18 à 35 s** lors de nos essais. Cette chauffe ne pollue pas le

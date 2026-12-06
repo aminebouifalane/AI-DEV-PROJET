@@ -1,0 +1,59 @@
+"""T21 : fonctions pures de l'identité visuelle (src/ui/visuels.py), sans Streamlit ni API."""
+
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from src.ui.visuels import CLAIR, PALETTES, SOMBRE, contraste, css, theme_actif
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+# ---------------------------------------------------------------- thème et contraste
+
+
+def test_contraste_valeurs_de_reference():
+    assert contraste("#000000", "#FFFFFF") == pytest.approx(21.0)
+    assert contraste("#FFFFFF", "#FFFFFF") == pytest.approx(1.0)
+    assert contraste("#777777", "#FFFFFF") == pytest.approx(4.48, abs=0.01)  # valeur WCAG connue
+
+
+@pytest.mark.parametrize("theme", [SOMBRE, CLAIR])
+def test_contraste_lisible_au_videoprojecteur(theme):
+    p = PALETTES[theme]
+    for fond in (p["carte"], p["fond"]):
+        assert contraste(p["texte"], fond) >= 7.0  # texte principal : AAA
+        assert contraste(p["texte2"], fond) >= 4.5  # texte secondaire : AA
+        assert contraste(p["accent"], fond) >= 4.5  # l'accent sert aussi de texte
+
+
+@pytest.mark.parametrize("theme", [SOMBRE, CLAIR])
+def test_couleurs_d_etat_lisibles_sur_les_cartes(theme):
+    p = PALETTES[theme]
+    for etat in ("bon", "attention", "probleme"):
+        assert contraste(p[etat], p["carte"]) >= 4.5
+
+
+def test_theme_choisi_par_variable(monkeypatch):
+    monkeypatch.delenv("UI_THEME", raising=False)
+    assert theme_actif() == SOMBRE
+    monkeypatch.setenv("UI_THEME", "Clair")
+    assert theme_actif() == CLAIR
+    assert theme_actif("n'importe quoi") == SOMBRE
+
+
+@pytest.mark.parametrize("theme", [SOMBRE, CLAIR])
+def test_css_un_seul_bloc_sans_ressource_externe(theme):
+    bloc = css(theme)
+    assert bloc.startswith("<style>") and bloc.endswith("</style>") and bloc.count("<style>") == 1
+    assert "http" not in bloc and "@import" not in bloc and "url(" not in bloc
+    assert "prefers-reduced-motion" in bloc and "12px" in bloc
+    assert PALETTES[theme]["accent"] in bloc
+
+
+def test_config_toml_sombre_avec_accent_cyan():
+    conf = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text("utf-8"))["theme"]
+    p = PALETTES[SOMBRE]
+    assert conf["base"] == "dark" and conf["primaryColor"].upper() == p["accent"]
+    assert conf["backgroundColor"] == p["fond"] and conf["textColor"] == p["texte"]
