@@ -13,6 +13,7 @@ système demande moins de mouvement (prefers-reduced-motion) : l'état final res
 from __future__ import annotations
 
 import html
+import math
 import os
 from pathlib import Path
 
@@ -196,6 +197,38 @@ h1 {{ font-size: 2.3rem !important; }}
   width: .5rem; height: .5rem; border-radius: 50%; background: var(--ag-accent); }}
 @keyframes ag-fondu {{ from {{ opacity: 0; transform: translateY(.3rem); }}
   to {{ opacity: 1; transform: none; }} }}
+.ag-jauge {{ display: flex; align-items: center; gap: 1rem; }}
+.ag-jauge svg {{ flex: none; }}
+.ag-jauge .fond {{ stroke: var(--ag-bordure); }}
+.ag-jauge .arc {{ animation: ag-jauge 1.2s ease-out both; }}
+.ag-jauge .arc.bon {{ stroke: var(--ag-bon); }}
+.ag-jauge .arc.attention {{ stroke: var(--ag-attention); }}
+.ag-jauge .arc.probleme {{ stroke: var(--ag-probleme); }}
+.ag-jauge .valeur {{ fill: var(--ag-texte); font-size: 22px; font-weight: 800; }}
+.ag-jauge .libelle {{ font-weight: 700; }}
+.ag-jauge .niveau.bon {{ color: var(--ag-bon); }}
+.ag-jauge .niveau.attention {{ color: var(--ag-attention); }}
+.ag-jauge .niveau.probleme {{ color: var(--ag-probleme); }}
+@keyframes ag-jauge {{ from {{ stroke-dashoffset: {circonference}; }} }}
+.ag-cout .ag-gain {{ font-size: 2.6rem; font-weight: 800; color: var(--ag-bon); line-height: 1.1; }}
+.ag-cout .ag-gain.nul {{ color: var(--ag-texte2); }}
+.ag-cout .ag-ligne {{ display: grid; grid-template-columns: 4.5rem 1fr 7rem; align-items: center;
+  gap: .6rem; margin-top: .5rem; }}
+.ag-cout .ag-piste {{ background: var(--ag-fond); border: 1px solid var(--ag-bordure);
+  border-radius: 6px; height: 1.1rem; overflow: hidden; }}
+.ag-cout .ag-rempli {{ height: 100%; border-radius: 5px; background: var(--ag-texte2);
+  animation: ag-remplit 1s ease-out both; }}
+.ag-cout .ag-rempli.apres {{ background: var(--ag-accent); animation-delay: .3s; }}
+.ag-cout .ag-nombre {{ text-align: right; font-variant-numeric: tabular-nums; }}
+@keyframes ag-remplit {{ from {{ width: 0; }} }}
+.ag-m3 .ag-grand {{ font-size: 3rem; font-weight: 800; line-height: 1.1; color: var(--ag-accent); }}
+.ag-m3.non-fiable {{ border-color: var(--ag-attention); }}
+.ag-m3.non-fiable .ag-grand {{ color: var(--ag-attention); }}
+.ag-m3 .ag-etiquette {{ font-weight: 700; color: var(--ag-texte2); }}
+.ag-m3 .ag-badge-etat {{ display: inline-block; margin-top: .5rem; padding: .1rem .6rem;
+  border-radius: 1rem; border: 1px solid currentColor; font-weight: 700; font-size: .9rem; }}
+.ag-m3 .ag-badge-etat.bon {{ color: var(--ag-bon); }}
+.ag-m3 .ag-badge-etat.attention {{ color: var(--ag-attention); }}
 @media (prefers-reduced-motion: reduce) {{
   *, *::before, *::after {{ animation: none !important; transition: none !important; }}
 }}
@@ -206,7 +239,7 @@ def css(theme: str = SOMBRE) -> str:
     """Le bloc <style> unique de l'interface, pour st.markdown(..., unsafe_allow_html=True)."""
     p = PALETTES[theme]
     propre = _CSS_T20 if theme == CLAIR else _CSS_SOMBRE
-    corps = (_CSS_COMMUN + propre).format(**p)
+    corps = (_CSS_COMMUN + propre).format(**p, circonference=f"{CIRCONFERENCE:.2f}")
     return "<style>" + corps + "</style>"
 
 
@@ -404,3 +437,109 @@ def journal_html(phrases: list[str]) -> str:
         for i, p in enumerate(phrases)
     )
     return f'<div class="ag-journal"><h4>{TITRE_JOURNAL}</h4><ol>{items}</ol></div>'
+
+
+# ---------------------------------------------------------------- visuels de résultat
+
+RAYON_JAUGE = 40
+CIRCONFERENCE = 2 * math.pi * RAYON_JAUGE
+NIVEAUX = {"bon": "élevée", "attention": "moyenne", "probleme": "faible"}
+
+
+def nombre(x: float | None, dec: int = 0) -> str:
+    """Nombre au format français (espace des milliers, virgule décimale) ; « — » si absent."""
+    return VIDE if x is None else fr(x, dec)
+
+
+def temps(ms: float | None) -> str:
+    """Durée au format français ; « — » si absente (jamais « None » ni « ? »)."""
+    return VIDE if ms is None else duree(ms)
+
+
+def couleur_jauge(p: float | None) -> str | None:
+    """État de la confiance : « bon » à 80 % ou plus, « attention » de 50 à 80 %, « probleme »
+    en dessous ; None si la confiance est absente."""
+    if p is None:
+        return None
+    if p >= 0.8:
+        return "bon"
+    if p >= 0.5:
+        return "attention"
+    return "probleme"
+
+
+def jauge_html(p: float | None, libelle: str) -> str:
+    """Jauge circulaire SVG de la confiance (0 à 1), avec le niveau écrit en toutes lettres."""
+    etat = couleur_jauge(p)
+    r, c = RAYON_JAUGE, CIRCONFERENCE
+    reste = c * (1 - max(0.0, min(1.0, p))) if p is not None else c
+    arc = (
+        f'<circle class="arc {etat}" cx="50" cy="50" r="{r}" fill="none" stroke-width="10" '
+        f'stroke-linecap="round" stroke-dasharray="{c:.2f}" stroke-dashoffset="{reste:.2f}" '
+        'transform="rotate(-90 50 50)"/>'
+        if etat
+        else ""
+    )
+    valeur = pct(p) if p is not None else VIDE
+    svg = (
+        f'<svg viewBox="0 0 100 100" width="110" height="110" role="img" '
+        f'aria-label="{texte(libelle)} : {valeur}">'
+        f'<circle class="fond" cx="50" cy="50" r="{r}" fill="none" stroke-width="10"/>{arc}'
+        f'<text class="valeur" x="50" y="50" text-anchor="middle" dominant-baseline="central">'
+        f"{valeur}</text></svg>"
+    )
+    niveau = (
+        f'<div class="niveau {etat}">Confiance {NIVEAUX[etat]}</div>' if etat else
+        '<div class="ag-secondaire">Confiance non calculée</div>'
+    )  # fmt: skip
+    return (
+        f'<div class="ag-jauge">{svg}<div><div class="libelle">{texte(libelle)}</div>'
+        f"{niveau}</div></div>"
+    )
+
+
+def barre_cout_html(avant: float | None, apres: float | None, gain_pct: float | None,
+                    titre: str) -> str:  # fmt: skip
+    """Coût estimé avant / après l'index (barres qui se remplissent) et gain en grand."""
+    if avant is None or apres is None or avant <= 0:
+        largeur = 0.0
+    else:
+        largeur = max(0.0, min(100.0, apres / avant * 100))
+    if gain_pct is None:
+        gain = VIDE
+    else:
+        gain = ("− " if gain_pct > 0 else "") + f"{nombre(gain_pct, 1)} %"
+    classe_gain = "ag-gain" if gain_pct else "ag-gain nul"
+    plein = 100.0 if avant else 0.0
+    return (
+        f'<div class="ag-carte ag-cout"><div class="ag-secondaire">{texte(titre)}</div>'
+        f'<div class="{classe_gain}">{gain}</div>'
+        '<div class="ag-secondaire">de coût estimé par l\'optimiseur (HypoPG)</div>'
+        + _ligne_cout("Avant", "ag-rempli", plein, avant)
+        + _ligne_cout("Après", "ag-rempli apres", largeur, apres)
+        + "</div>"
+    )
+
+
+def _ligne_cout(nom: str, classe: str, largeur: float, valeur: float | None) -> str:
+    return (
+        f'<div class="ag-ligne"><span>{nom}</span><div class="ag-piste"><div class="{classe}" '
+        f'style="width: {largeur:.1f}%"></div></div>'
+        f'<span class="ag-nombre">{nombre(valeur)}</span></div>'
+    )
+
+
+def carte_m3_html(res: dict) -> str:
+    """Carte « Temps prévu par M3 » (E3) : chiffre en grand, fourchette, fiabilité écrite."""
+    fiable = bool(res.get("fiable"))
+    t = res.get("temps_ms")
+    grand = f"environ {temps(t)}" if t is not None else VIDE
+    badge = ('<span class="ag-badge-etat bon">Estimation fiable</span>' if fiable
+             else '<span class="ag-badge-etat attention">Estimation non fiable</span>')  # fmt: skip
+    classe = "ag-carte ag-m3" + ("" if fiable else " non-fiable")
+    return (
+        f'<div class="{classe}"><div class="ag-etiquette">Temps prévu par M3</div>'
+        f'<div class="ag-grand">{grand}</div>'
+        f'<div class="ag-secondaire">Fourchette (≈ 80 %) : {temps(res.get("bas_ms"))} à '
+        f'{temps(res.get("haut_ms"))} · sans exécuter la requête</div>{badge}</div>'
+    )

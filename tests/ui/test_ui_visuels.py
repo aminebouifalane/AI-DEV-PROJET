@@ -12,6 +12,7 @@ from src.ui.visuels import (
     ANALYSE,
     API_KO,
     API_OK,
+    CIRCONFERENCE,
     CLAIR,
     EN_VEILLE,
     LECTURE_SEULE,
@@ -22,15 +23,21 @@ from src.ui.visuels import (
     SOMBRE,
     SOUS_TITRE,
     TERMINE,
+    barre_cout_html,
     barre_etat,
+    carte_m3_html,
     chemin_html,
     contraste,
+    couleur_jauge,
     css,
     etapes_agent,
+    jauge_html,
     journal,
     journal_html,
     logo,
     marque,
+    nombre,
+    temps,
     texte,
     theme_actif,
 )
@@ -241,3 +248,60 @@ def test_journal_html_fondu_une_phrase_apres_l_autre():
     assert re.findall(r"animation-delay: ([\d.]+)s", html) == ["0.0", "0.6", "1.2"]
     assert "@keyframes ag-fondu" in css()
     assert journal_html(journal({})).count("<li") == 0
+
+
+# ---------------------------------------------------------------- visuels de résultat
+
+
+def test_format_francais_et_jamais_none():
+    assert nombre(672_596.82) == "672 597" and nombre(43.866, 1) == "43,9"
+    assert nombre(1234567.5, 2) == "1 234 567,50"
+    assert nombre(None) == "—" and temps(None) == "—"
+    assert temps(32_865.3) == "32,9 s" and temps(447) == "447 ms"
+
+
+@pytest.mark.parametrize(
+    ("p", "attendu"),
+    [(1.0, "bon"), (0.8, "bon"), (0.7999, "attention"), (0.5, "attention"),
+     (0.4999, "probleme"), (0.0, "probleme"), (None, None)],
+)  # fmt: skip
+def test_couleur_jauge_seuils(p, attendu):
+    assert couleur_jauge(p) == attendu
+
+
+def test_jauge_arc_proportionnel_et_niveau_ecrit():
+    html = jauge_html(0.98, "Confiance de M1")
+    off = float(re.search(r'stroke-dashoffset="([\d.]+)"', html).group(1))
+    assert off == pytest.approx(CIRCONFERENCE * 0.02, abs=0.01)
+    assert "98 %" in html and 'class="arc bon"' in html and "Confiance élevée" in html
+    assert "Confiance faible" in jauge_html(0.3, "x") and "Confiance moyenne" in jauge_html(
+        0.6, "x"
+    )
+    vide = jauge_html(None, "x")
+    assert "None" not in vide and "—" in vide and 'class="arc' not in vide
+    assert chr(10) not in html
+
+
+def test_barre_cout_q18():
+    best = max(T10_Q18["recommandation"]["verifies"], key=lambda v: v["gain_pct"])
+    html = barre_cout_html(best["cout_avant"], best["cout_apres"], best["gain_pct"], "Index")
+    assert "− 43,9 %" in html and "672 597" in html and "377 554" in html
+    largeurs = re.findall(r"width: ([\d.]+)%", html)
+    assert largeurs == ["100.0", f"{377_554.2 / 672_596.82 * 100:.1f}"]
+    assert "@keyframes ag-remplit" in css()
+
+
+def test_barre_cout_sans_gain_ni_valeurs():
+    assert "0,0 %" in barre_cout_html(10.0, 10.0, 0.0, "x")
+    html = barre_cout_html(None, None, None, "x")
+    assert "None" not in html and html.count("—") == 3
+
+
+def test_carte_m3_fiable_et_non_fiable():
+    est = {"temps_ms": 1_201.0, "bas_ms": 447.0, "haut_ms": 3_246.0, "fiable": True}
+    html = carte_m3_html(est)
+    assert "Temps prévu par M3" in html and "environ 1,2 s" in html
+    assert "447 ms à 3,2 s" in html and "Estimation fiable" in html and "non-fiable" not in html
+    html = carte_m3_html(est | {"fiable": False, "bas_ms": None})
+    assert "Estimation non fiable" in html and "non-fiable" in html and "— à 3,2 s" in html
+    assert "None" not in carte_m3_html({})

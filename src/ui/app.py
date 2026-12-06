@@ -31,7 +31,6 @@ from src.ui.format import (  # noqa: E402
     bandeau_e2,
     cause_fr,
     decisive,
-    duree,
     etiquette,
     exemples_e3,
     matrice_confusion,
@@ -53,13 +52,18 @@ from src.ui.visuels import (  # noqa: E402
     INTERROMPU,
     TERMINE,
     TITRE_CHEMIN,
+    barre_cout_html,
     barre_etat,
+    carte_m3_html,
     chemin_html,
     css,
     etapes_agent,
+    jauge_html,
     journal,
     journal_html,
     marque,
+    nombre,
+    temps,
     theme_actif,
 )
 
@@ -278,6 +282,16 @@ def details_e2(res: dict) -> None:
             st.info(ligne_recommandation(diag, None))
         else:
             lignes = tableau_candidats(reco)
+            verifies = (reco or {}).get("verifies") or []
+            if verifies:
+                best = max(verifies, key=lambda v: v["gain_pct"])
+                propose = best["ddl"] in {p["ddl"] for p in (reco or {}).get("proposes", [])}
+                quoi = "Index proposé" if propose else "Meilleur index testé, non proposé"
+                st.markdown(
+                    barre_cout_html(best.get("cout_avant"), best.get("cout_apres"),
+                                    best.get("gain_pct"), f"{quoi} : {best['ddl']}"),
+                    unsafe_allow_html=True,
+                )  # fmt: skip
             if lignes:
                 seuil = (reco or {}).get("seuil_gain_pct", 20)
                 st.caption(
@@ -302,6 +316,8 @@ def details_e2(res: dict) -> None:
             titre = "Cause prédite" if plan.get("execute") else "Cause estimée sans exécution"
             st.markdown(f"### {titre} : {etiquette(diag['cause'], diag['confiance'])}")
             st.caption(f"{diag['modele']} · {diag['libelle_modele']}")
+            st.markdown(jauge_html(diag.get("confiance"), f"Confiance de {diag['modele']}"),
+                        unsafe_allow_html=True)  # fmt: skip
             if not plan.get("execute"):
                 st.warning(f"**{SANS_EXECUTION.capitalize()}** ({diag['modele']}) : "
                            "les valeurs mesurées (act_*) ne sont pas disponibles.")  # fmt: skip
@@ -323,7 +339,7 @@ def details_e2(res: dict) -> None:
     with plan_tab:
         mesure = temps_mesure_ms(plan.get("json", []))
         if plan.get("execute"):
-            st.markdown(f"Mode `{plan['mode']}` · temps d'exécution mesuré : **{duree(mesure)}**")
+            st.markdown(f"Mode `{plan['mode']}` · temps d'exécution mesuré : **{temps(mesure)}**")
         else:
             st.warning(
                 f"Plan estimé, requête non exécutée (`{plan['mode']}`)"
@@ -387,12 +403,15 @@ def afficher_estimation(res: dict) -> None:
     st.markdown(f"#### Fiabilité : **{badge}**")
     if not fiable:
         st.warning(f"**{NON_FIABLE}** : {motif_non_fiable(res.get('avertissement'))}")
-    a, b = st.columns(2)
-    with a.container(border=True):
-        st.metric("Temps estimé (M3)", f"environ {duree(res['temps_ms'])}")
-    with b.container(border=True):
-        st.metric("Fourchette (≈ 80 %)", f"{duree(res['bas_ms'])} à {duree(res['haut_ms'])}")
     cause = res["cause_estimee"]
+    a, b = st.columns(2)
+    a.markdown(carte_m3_html(res), unsafe_allow_html=True)
+    b.markdown(
+        '<div class="ag-carte">'
+        + jauge_html(cause.get("confiance"), f"Confiance de {cause.get('modele', 'M1-est')}")
+        + "</div>",
+        unsafe_allow_html=True,
+    )
     alerte = res.get("alerte_lente")
     if alerte:
         st.error(
@@ -414,9 +433,9 @@ def afficher_estimation(res: dict) -> None:
     noeud = rp.get("noeud_le_plus_couteux") or {}
     rel = f" sur {noeud['relation']}" if noeud.get("relation") else ""
     st.markdown(
-        f"**Plan estimé** (`{rp['mode']}`) : coût total {fr(rp['cout_total'])} · "
-        f"lignes estimées {fr(rp['lignes_estimees'])} · nœud le plus coûteux "
-        f"{md(noeud.get('type', '?') + rel)} (coût propre {fr(noeud.get('cout_propre'))})"
+        f"**Plan estimé** (`{rp['mode']}`) : coût total {nombre(rp.get('cout_total'))} · "
+        f"lignes estimées {nombre(rp.get('lignes_estimees'))} · nœud le plus coûteux "
+        f"{md(noeud.get('type', '—') + rel)} (coût propre {nombre(noeud.get('cout_propre'))})"
     )
     with st.expander("Limites de l'estimation"):
         for lim in res.get("limites", []):

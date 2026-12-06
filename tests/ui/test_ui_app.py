@@ -267,8 +267,9 @@ def test_e3_estimation_non_fiable_affichee():
     assert not at.exception
     assert fake.appels[-1] == ("estimate", "SELECT 1", "tpch_sf01")
     t = textes(at)
-    assert at.metric[0].value == "environ 1,2 s"
-    assert at.metric[1].value == "447 ms à 3,2 s"
+    carte = next(m.value for m in at.markdown if "ag-m3" in m.value)  # T21 : carte M3
+    assert "Temps prévu par M3" in carte and "environ 1,2 s" in carte
+    assert "447 ms à 3,2 s" in carte and "Estimation non fiable" in carte
     assert "Requête non exécutée" in t and "machine d'entraînement" in t
     assert "**Cause estimée sans exécution** (M1-est)" in t
 
@@ -328,7 +329,7 @@ def test_e3_requete_refusee_par_l_api():
     fake.erreur = ApiError(422, "entrée refusée (422) : seule une requête SELECT est acceptée")
     at = _e3(at, "DELETE FROM orders")
     assert "entrée refusée (422)" in at.error[0].value
-    assert not at.metric
+    assert not at.metric and not any("ag-m3" in m.value for m in at.markdown)
 
 
 def test_page_modeles_lit_les_metriques_versionnees():

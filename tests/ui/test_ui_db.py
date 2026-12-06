@@ -100,7 +100,7 @@ def test_parcours_34_et_e3_sur_la_vraie_api(ui_client):
     at.selectbox(key="e3_db").select("tpch_sf01")
     next(b for b in at.button if b.label == "Estimer").click().run()
     assert not at.error, [e.value for e in at.error]
-    assert at.metric[0].value.startswith("environ ")
+    assert any("Temps prévu par M3" in m.value and "environ " in m.value for m in at.markdown)
     assert any("**Estimation non fiable**" in w.value for w in at.warning)
 
     for db in ("tpch", "tpch_sf01"):
