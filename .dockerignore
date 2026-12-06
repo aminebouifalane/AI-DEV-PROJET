@@ -16,6 +16,8 @@ data/d2
 *.tbl
 *.dat
 tests
+# Seule exception : cas écrits du jeu de test, exemples de l'écran E3 (image ui).
+!tests/eval/cases.yaml
 docs
 tools
 db

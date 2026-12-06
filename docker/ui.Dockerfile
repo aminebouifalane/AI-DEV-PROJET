@@ -17,6 +17,9 @@ COPY src/ src/
 COPY results/ results/
 # Thème de l'interface (T21 : sombre, accent cyan), lu par Streamlit dans le dossier de travail.
 COPY .streamlit/ .streamlit/
+# Exemples de l'écran E3 (src/ui/format.py, exemples_e3) : charge TPC-H et cas écrits du jeu de test.
+COPY data/workload/queries.jsonl data/workload/queries.jsonl
+COPY tests/eval/cases.yaml tests/eval/cases.yaml
 
 RUN useradd --create-home --uid 1000 app
 USER app
