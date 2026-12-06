@@ -118,3 +118,18 @@ def test_interface_sans_acces_a_la_base():
                 continue
             for n in noms:
                 assert not any(n == i or n.startswith(i + ".") for i in interdits), (f.name, n)
+
+
+def test_health_detail_message_lisible_pour_la_barre_d_etat():
+    c, _ = _client(lambda req: httpx.Response(200, json={"status": "ok"}))
+    assert c.health_detail() == (True, "") and c.health() is True
+    c, _ = _client(lambda req: httpx.Response(200, json={"status": "degrade"}))
+    assert c.health_detail() == (False, "/health a répondu « degrade » au lieu de « ok »")
+
+    def ko(req):
+        raise httpx.ConnectError("refused", request=req)
+
+    c, _ = _client(ko)
+    ok, message = c.health_detail()
+    assert ok is False and message.startswith("API injoignable à http://api.test")
+    assert c.health() is False

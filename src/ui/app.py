@@ -13,6 +13,7 @@ Lancement (API déjà lancée par « uvicorn src.api.main:app ») :
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,7 +48,16 @@ from src.ui.format import (  # noqa: E402
     tableau_e1,
     temps_mesure_ms,
 )
-from src.ui.visuels import css, marque, theme_actif  # noqa: E402
+from src.ui.visuels import (  # noqa: E402
+    ANALYSE,
+    EN_VEILLE,
+    INTERROMPU,
+    TERMINE,
+    barre_etat,
+    css,
+    marque,
+    theme_actif,
+)
 
 PAGES = ("Requêtes lentes", "Estimation", "Modèles")
 BASES = ("tpch", "tpch_sf01")
@@ -58,9 +68,6 @@ AVERTISSEMENT_INDEX = (
     "À appliquer par un humain, de préférence avec `CREATE INDEX CONCURRENTLY`. Le gain affiché "
     "est un gain de coût estimé par l'optimiseur, pas un gain de temps garanti."
 )
-BADGE_LECTURE_SEULE = "Lecture seule (readonly_user)"
-API_OK = "API joignable"
-API_KO = "API injoignable"
 
 # Thème : un seul bloc CSS, produit par src/ui/visuels.css() (UI_THEME=clair : thème T20).
 THEME = theme_actif()
@@ -74,12 +81,17 @@ def client() -> ApiClient:
 
 
 def appel(fn, *args, **kwargs):
-    """Appelle l'API ; en cas d'erreur, l'affiche et renvoie None."""
+    """Appelle l'API ; en cas d'erreur, l'affiche et renvoie None. La barre d'état passe à
+    « J'analyse… » pendant l'appel, puis à « Terminé » ou « Interrompu (erreur) »."""
+    agent(ANALYSE)
     try:
-        return fn(*args, **kwargs)
+        res = fn(*args, **kwargs)
     except ApiError as exc:
+        agent(INTERROMPU)
         st.error(exc.message)
         return None
+    agent(TERMINE)
+    return res
 
 
 def ouvrir_e2(queryid: int) -> None:
@@ -90,16 +102,40 @@ def fermer_e2() -> None:
     st.session_state.pop("e2", None)
 
 
+# Zone de l'en-tête du rendu en cours : redessinée quand l'état de l'agent change.
+_ENTETE: dict = {}
+
+
+def sante() -> tuple[bool, str]:
+    c = client()
+    if hasattr(c, "health_detail"):
+        return c.health_detail()
+    ok = c.health()
+    return ok, "" if ok else "/health ne répond pas « ok »"
+
+
+def dessiner_entete() -> None:
+    e = _ENTETE
+    html = barre_etat(e["db"], e["ok"], e["detail"],
+                      st.session_state.get("agent_etat", EN_VEILLE),
+                      st.session_state.get("agent_maj"))  # fmt: skip
+    e["zone"].markdown(html, unsafe_allow_html=True)
+
+
+def agent(etat: str) -> None:
+    """Change l'état affiché de l'agent ; l'heure est celle de la dernière réponse de l'API."""
+    st.session_state["agent_etat"] = etat
+    if etat != ANALYSE:
+        st.session_state["agent_maj"] = datetime.now().strftime("%H:%M:%S")
+    if _ENTETE:
+        dessiner_entete()
+
+
 def entete(db: str) -> None:
-    ok = client().health()
-    etat = (f'<span class="t20-badge t20-ok">● {API_OK}</span>' if ok
-            else f'<span class="t20-badge t20-ko">✕ {API_KO}</span>')  # fmt: skip
-    st.markdown(
-        '<div class="t20-entete"><span class="titre">Agent d\'optimisation PostgreSQL</span>'
-        f'<span class="t20-badge t20-ro">🔒 {BADGE_LECTURE_SEULE}</span>'
-        f'<span class="t20-badge t20-ro">Base : {db}</span>{etat}</div>',
-        unsafe_allow_html=True,
-    )
+    ok, detail = sante()
+    _ENTETE.clear()
+    _ENTETE.update(db=db, ok=ok, detail=detail, zone=st.empty())
+    dessiner_entete()
 
 
 # ---------------------------------------------------------------- E1
@@ -186,10 +222,12 @@ def appeler_agent(db: str, queryid: int) -> dict | None:
             "leur avancement, elle attend la réponse complète de l'API."
         )
         st.markdown("\n".join(f"{i}. {e}" for i, e in enumerate(ETAPES_AGENT, 1)))
+        agent(ANALYSE)
         try:
             res = client().recommend(queryid, db)
         except ApiError as exc:
             res, erreur = None, exc
+        agent(TERMINE if erreur is None else INTERROMPU)
         statut.update(
             label="Analyse terminée" if erreur is None else "Analyse interrompue (erreur)",
             state="complete" if erreur is None else "error",

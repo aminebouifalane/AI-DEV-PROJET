@@ -6,16 +6,24 @@ from pathlib import Path
 import pytest
 
 from src.ui.visuels import (
+    ANALYSE,
+    API_KO,
+    API_OK,
     CLAIR,
+    EN_VEILLE,
+    LECTURE_SEULE,
     LOGO,
     NOM,
     PALETTES,
     SOMBRE,
     SOUS_TITRE,
+    TERMINE,
+    barre_etat,
     contraste,
     css,
     logo,
     marque,
+    texte,
     theme_actif,
 )
 
@@ -93,3 +101,32 @@ def test_marque_nom_et_sous_titre():
     m = marque()
     assert NOM == "Agent PostgreSQL" and SOUS_TITRE == "Diagnostic et index, sans LLM"
     assert NOM in m and SOUS_TITRE in m and "<svg" in m
+
+
+# ---------------------------------------------------------------- barre d'état
+
+
+def test_texte_jamais_none():
+    assert texte(None) == "—" and texte("  ") == "—" and texte(0) == "0"
+    assert texte("<b>") == "&lt;b&gt;"
+
+
+def test_barre_etat_api_joignable_et_etat_de_l_agent():
+    b = barre_etat("tpch", True, "", EN_VEILLE, None)
+    assert 'class="t20-entete"' in b and API_OK in b and LECTURE_SEULE in b and "Base : tpch" in b
+    assert "Agent : <strong>En veille</strong>" in b
+    assert "Dernière mise à jour : <strong>—</strong>" in b
+    assert "ag-analyse" not in b  # antenne au repos
+
+
+def test_barre_etat_analyse_antenne_et_heure():
+    b = barre_etat("tpch", True, "", ANALYSE, "14:32:05")
+    assert "ag-logo ag-analyse" in b and "J'analyse…" in b and "14:32:05" in b
+    assert TERMINE in barre_etat("tpch", True, "", TERMINE, "14:33:00")
+
+
+def test_barre_etat_api_injoignable_avec_message():
+    b = barre_etat("tpch", False, "API injoignable à http://127.0.0.1:8000 : lancer <uvicorn>",
+                   EN_VEILLE, None)  # fmt: skip
+    assert API_KO in b and "t20-ko" in b and "ag-erreur" in b
+    assert "lancer &lt;uvicorn&gt;" in b  # message échappé

@@ -12,6 +12,7 @@ système demande moins de mouvement (prefers-reduced-motion) : l'état final res
 
 from __future__ import annotations
 
+import html
 import os
 from pathlib import Path
 
@@ -20,6 +21,16 @@ NOM = "Agent PostgreSQL"
 SOUS_TITRE = "Diagnostic et index, sans LLM"
 
 SOMBRE, CLAIR = "sombre", "clair"
+
+# États de l'agent affichés dans la barre d'état.
+EN_VEILLE = "En veille"
+ANALYSE = "J'analyse…"
+TERMINE = "Terminé"
+INTERROMPU = "Interrompu (erreur)"
+API_OK = "API joignable"
+API_KO = "API injoignable"
+LECTURE_SEULE = "Lecture seule (readonly_user)"
+VIDE = "—"
 
 # Une seule couleur d'accent (cyan) ; vert, orange et rouge sont réservés aux états.
 PALETTES = {
@@ -138,6 +149,16 @@ h1 {{ font-size: 2.3rem !important; }}
 .ag-marque {{ display: flex; align-items: center; gap: .7rem; }}
 .ag-marque .nom {{ font-weight: 800; font-size: 1.2rem; line-height: 1.2; }}
 .ag-marque .sous-titre {{ color: var(--ag-texte2); font-size: .85rem; line-height: 1.2; }}
+.ag-pastille {{ display: inline-block; width: .7rem; height: .7rem; border-radius: 50%;
+  margin-right: .35rem; vertical-align: middle; background: currentColor;
+  animation: ag-respire 2.4s ease-in-out infinite; }}
+@keyframes ag-respire {{ 0%, 100% {{ box-shadow: 0 0 0 0 currentColor; opacity: 1; }}
+  50% {{ box-shadow: 0 0 0 .3rem transparent; opacity: .7; }} }}
+.ag-etat {{ display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; margin: -.4rem 0 1rem .2rem;
+  color: var(--ag-texte2); font-size: .95rem; }}
+.ag-etat strong {{ color: var(--ag-texte); }}
+.ag-etat .ag-analyse-txt {{ color: var(--ag-accent); }}
+.ag-etat .ag-erreur {{ color: var(--ag-probleme); font-weight: 600; }}
 @media (prefers-reduced-motion: reduce) {{
   *, *::before, *::after {{ animation: none !important; transition: none !important; }}
 }}
@@ -170,3 +191,38 @@ def marque(taille: int = 48, analyse: bool = False) -> str:
         f'<div class="ag-marque">{logo(taille, analyse)}<div><div class="nom">{NOM}</div>'
         f'<div class="sous-titre">{SOUS_TITRE}</div></div></div>'
     )
+
+
+# ---------------------------------------------------------------- barre d'état
+
+
+def texte(v: object) -> str:
+    """Texte affichable : « — » à la place de None ou d'une chaîne vide, HTML échappé."""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return VIDE
+    return html.escape(str(v), quote=False)
+
+
+def barre_etat(db: str, api_ok: bool, detail: str, etat: str, heure: str | None) -> str:
+    """En-tête de chaque écran : logo et nom, lecture seule, base, pastille de l'API (verte si
+    /health répond « ok », rouge sinon, avec le message), état de l'agent et heure de la
+    dernière réponse reçue de l'API. L'état est toujours écrit, la couleur ne fait que le
+    doubler."""
+    analyse = etat == ANALYSE
+    if api_ok:
+        api = f'<span class="t20-badge t20-ok"><span class="ag-pastille"></span>{API_OK}</span>'
+    else:
+        api = f'<span class="t20-badge t20-ko"><span class="ag-pastille"></span>{API_KO}</span>'
+    haut = (
+        f'<div class="t20-entete"><span class="titre">{marque(44, analyse)}</span>'
+        f'<span class="t20-badge t20-ro">🔒 {LECTURE_SEULE}</span>'
+        f'<span class="t20-badge t20-ro">Base : {texte(db)}</span>{api}</div>'
+    )
+    classe = ' class="ag-analyse-txt"' if analyse else ""
+    bas = (
+        f'<div class="ag-etat"><span>Agent : <strong{classe}>{texte(etat)}</strong></span>'
+        f"<span>Dernière mise à jour : <strong>{texte(heure)}</strong></span>"
+    )
+    if not api_ok:
+        bas += f'<span class="ag-erreur">{texte(detail)}</span>'
+    return haut + bas + "</div>"
