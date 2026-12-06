@@ -487,7 +487,8 @@ def page_modeles() -> None:
         st.subheader("Matrice de confusion de M1 (gabarits mis de côté)")
         st.caption(
             "Lignes : cause réelle ; colonnes : cause prédite. Chaque cellule donne l'effectif ; "
-            "la teinte (du clair au bleu foncé) double la part de la ligne, la diagonale "
+            "la teinte, plus soutenue quand la part de la ligne est forte, double cet "
+            "effectif ; la diagonale "
             "(bonnes réponses) est en gras. Source : results/m1_confusion.csv."
         )
         st.dataframe(style_matrice(m, THEME), use_container_width=True)

@@ -32,6 +32,7 @@ from src.ui.visuels import (
     PALETTES,
     SOMBRE,
     SOUS_TITRE,
+    SOUS_TITRE_SUR_MARINE,
     TERMINE,
     barre_cout_html,
     barre_etat,
@@ -356,3 +357,9 @@ def test_matrice_lisible_du_fond_vide_au_fond_plein(theme):
 def test_matrice_sombre_sans_teinte_claire():
     html = style_matrice(matrice_confusion(), SOMBRE).to_html()
     assert "#F5F7FA" not in html and COULEURS_MATRICE[SOMBRE][1] in html
+
+
+def test_theme_clair_sous_titre_lisible_sur_l_en_tete_marine():
+    p = PALETTES[CLAIR]
+    assert contraste(SOUS_TITRE_SUR_MARINE, p["texte"]) >= 4.5  # en-tête marine = couleur texte
+    assert f".t20-entete .ag-marque .sous-titre {{ color: {SOUS_TITRE_SUR_MARINE}; }}" in css(CLAIR)

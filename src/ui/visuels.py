@@ -25,6 +25,8 @@ NOM = "Agent PostgreSQL"
 SOUS_TITRE = "Diagnostic et index, sans LLM"
 
 SOMBRE, CLAIR = "sombre", "clair"
+# Thème clair : sous-titre du logo sur le bandeau marine de l'en-tête (T20).
+SOUS_TITRE_SUR_MARINE = "#C9D3E0"
 
 # États de l'agent affichés dans la barre d'état.
 EN_VEILLE = "En veille"
@@ -84,6 +86,7 @@ def theme_actif(valeur: str | None = None) -> str:
 _CSS_T20 = """
 h1, h2, h3 {{ color: {texte}; }}
 .t20-entete {{ background: {texte}; color: #FFFFFF; }}
+.t20-entete .ag-marque .sous-titre {{ color: {SOUS_TITRE_SUR_MARINE}; }}
 .t20-badge {{ border: 1px solid #FFFFFF; }}
 .t20-ro {{ background: {accent}; color: #FFFFFF; }}
 .t20-ok {{ background: #DCEFD9; color: #1E4620; }}
@@ -226,7 +229,9 @@ def css(theme: str = SOMBRE) -> str:
     """Le bloc <style> unique de l'interface, pour st.markdown(..., unsafe_allow_html=True)."""
     p = PALETTES[theme]
     propre = _CSS_T20 if theme == CLAIR else _CSS_SOMBRE
-    corps = (_CSS_COMMUN + propre).format(**p, circonference=f"{CIRCONFERENCE:.2f}")
+    corps = (_CSS_COMMUN + propre).format(
+        **p, circonference=f"{CIRCONFERENCE:.2f}", SOUS_TITRE_SUR_MARINE=SOUS_TITRE_SUR_MARINE
+    )
     return "<style>" + corps + "</style>"
 
 
