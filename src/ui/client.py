@@ -85,3 +85,19 @@ class ApiClient:
 
     def estimate(self, sql: str, db: str) -> dict:
         return self._call("POST", "/estimate", TIMEOUT_S, json={"sql": sql, "db": db})
+
+    def health(self) -> bool:
+        """État de l'API pour l'en-tête (route /health de T11) : True si elle répond « ok »."""
+        return self.health_detail()[0]
+
+    def health_detail(self) -> tuple[bool, str]:
+        """(True, "") si /health répond « ok », sinon (False, message lisible) pour la
+        barre d'état (T21)."""
+        try:
+            rep = self._call("GET", "/health", CONNECT_S)
+        except ApiError as exc:
+            return False, exc.message
+        statut = rep.get("status") if isinstance(rep, dict) else None
+        if statut == "ok":
+            return True, ""
+        return False, f"/health a répondu « {statut} » au lieu de « ok »"
