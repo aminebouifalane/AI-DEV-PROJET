@@ -69,6 +69,8 @@ Filename: "{app}\packaging\lancer.bat"; WorkingDir: "{app}"; Description: "Lance
 [UninstallDelete]
 ; .env est créé par le lanceur (copie de .env.example) : il ne vient pas de l'installeur.
 Type: files; Name: "{app}\.env"
+; Journal du lanceur (packaging\lancer.log), écrit après l'installation.
+Type: files; Name: "{app}\packaging\lancer.log"
 
 [Code]
 function DockerInstalle(): Boolean;

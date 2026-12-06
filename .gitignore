@@ -13,3 +13,5 @@ data/d2/
 
 # T22 : installeur Windows produit par Inno Setup (non versionné)
 dist/
+# T22 bis : journal du lanceur
+packaging/lancer.log

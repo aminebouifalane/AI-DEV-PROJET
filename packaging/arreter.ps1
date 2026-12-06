@@ -15,8 +15,8 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 }
 docker compose -p $Projet stop
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Échec de « docker compose stop » (Docker Desktop est-il démarré ?)." -ForegroundColor Red
-    Read-Host "Appuyer sur Entrée pour fermer"
+    Write-Host "ERREUR : « docker compose stop » a échoué (Docker Desktop n'est sans doute pas démarré)." -ForegroundColor Red
+    Write-Host "Que faire : ouvrir Docker Desktop, attendre « Engine running », puis relancer « Arrêter l'agent »." -ForegroundColor Yellow
     exit 1
 }
 Write-Host ""
