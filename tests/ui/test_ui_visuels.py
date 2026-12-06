@@ -5,7 +5,19 @@ from pathlib import Path
 
 import pytest
 
-from src.ui.visuels import CLAIR, PALETTES, SOMBRE, contraste, css, theme_actif
+from src.ui.visuels import (
+    CLAIR,
+    LOGO,
+    NOM,
+    PALETTES,
+    SOMBRE,
+    SOUS_TITRE,
+    contraste,
+    css,
+    logo,
+    marque,
+    theme_actif,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -57,3 +69,27 @@ def test_config_toml_sombre_avec_accent_cyan():
     p = PALETTES[SOMBRE]
     assert conf["base"] == "dark" and conf["primaryColor"].upper() == p["accent"]
     assert conf["backgroundColor"] == p["fond"] and conf["textColor"] == p["texte"]
+
+
+# ---------------------------------------------------------------- logo
+
+
+def test_logo_en_ligne_sur_une_ligne_avec_yeux_et_antenne():
+    svg = logo()
+    assert LOGO.exists() and chr(10) not in svg and svg.startswith("<svg ")
+    assert svg.count('class="oeil"') == 2 and 'class="antenne"' in svg
+    assert 'class="ag-logo"' in svg and "ag-analyse" not in svg  # antenne au repos
+    assert 'width="32" height="32"' in logo(32)
+
+
+def test_antenne_pulse_seulement_pendant_l_analyse():
+    assert 'class="ag-logo ag-analyse"' in logo(analyse=True)
+    bloc = css()
+    assert ".ag-logo.ag-analyse .antenne" in bloc and "ag-pulse" in bloc
+    assert ".ag-logo .oeil" in bloc and "ag-cligne 4s infinite" in bloc
+
+
+def test_marque_nom_et_sous_titre():
+    m = marque()
+    assert NOM == "Agent PostgreSQL" and SOUS_TITRE == "Diagnostic et index, sans LLM"
+    assert NOM in m and SOUS_TITRE in m and "<svg" in m

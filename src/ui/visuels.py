@@ -13,6 +13,11 @@ système demande moins de mouvement (prefers-reduced-motion) : l'état final res
 from __future__ import annotations
 
 import os
+from pathlib import Path
+
+LOGO = Path(__file__).resolve().parent / "assets" / "logo.svg"
+NOM = "Agent PostgreSQL"
+SOUS_TITRE = "Diagnostic et index, sans LLM"
 
 SOMBRE, CLAIR = "sombre", "clair"
 
@@ -121,6 +126,18 @@ h1 {{ font-size: 2.3rem !important; }}
 .ag-carte {{ background: var(--ag-carte); border: 1px solid var(--ag-bordure);
   border-radius: 12px; padding: 1rem 1.2rem; color: var(--ag-texte); }}
 .ag-secondaire {{ color: var(--ag-texte2); }}
+.ag-logo {{ flex: none; display: block; }}
+.ag-logo .oeil {{ transform-box: fill-box; transform-origin: center;
+  animation: ag-cligne 4s infinite; }}
+.ag-logo.ag-analyse .antenne {{ transform-box: fill-box; transform-origin: center;
+  animation: ag-pulse 1s ease-in-out infinite; }}
+@keyframes ag-cligne {{ 0%, 92%, 100% {{ transform: scaleY(1); }}
+  96% {{ transform: scaleY(.1); }} }}
+@keyframes ag-pulse {{ 0%, 100% {{ opacity: 1; transform: scale(1); }}
+  50% {{ opacity: .35; transform: scale(1.5); }} }}
+.ag-marque {{ display: flex; align-items: center; gap: .7rem; }}
+.ag-marque .nom {{ font-weight: 800; font-size: 1.2rem; line-height: 1.2; }}
+.ag-marque .sous-titre {{ color: var(--ag-texte2); font-size: .85rem; line-height: 1.2; }}
 @media (prefers-reduced-motion: reduce) {{
   *, *::before, *::after {{ animation: none !important; transition: none !important; }}
 }}
@@ -133,3 +150,23 @@ def css(theme: str = SOMBRE) -> str:
     propre = _CSS_T20 if theme == CLAIR else _CSS_SOMBRE
     corps = (_CSS_COMMUN + propre).format(**p)
     return "<style>" + corps + "</style>"
+
+
+# ---------------------------------------------------------------- logo de l'agent
+
+
+def logo(taille: int = 48, analyse: bool = False) -> str:
+    """SVG du logo (src/ui/assets/logo.svg) en ligne, sur une seule ligne (st.markdown).
+    Les yeux clignent toujours ; l'antenne ne pulse que si l'agent analyse."""
+    svg = " ".join(LOGO.read_text(encoding="utf-8").split())
+    classes = "ag-logo ag-analyse" if analyse else "ag-logo"
+    svg = svg.replace('width="48" height="48"', f'width="{taille}" height="{taille}"', 1)
+    return svg.replace("<svg ", f'<svg class="{classes}" role="img" aria-label="{NOM}" ', 1)
+
+
+def marque(taille: int = 48, analyse: bool = False) -> str:
+    """Logo, nom et sous-titre de l'agent."""
+    return (
+        f'<div class="ag-marque">{logo(taille, analyse)}<div><div class="nom">{NOM}</div>'
+        f'<div class="sous-titre">{SOUS_TITRE}</div></div></div>'
+    )

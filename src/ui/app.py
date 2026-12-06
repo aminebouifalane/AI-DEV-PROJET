@@ -47,7 +47,7 @@ from src.ui.format import (  # noqa: E402
     tableau_e1,
     temps_mesure_ms,
 )
-from src.ui.visuels import css, theme_actif  # noqa: E402
+from src.ui.visuels import css, marque, theme_actif  # noqa: E402
 
 PAGES = ("Requêtes lentes", "Estimation", "Modèles")
 BASES = ("tpch", "tpch_sf01")
@@ -416,7 +416,7 @@ def main() -> None:
     st.set_page_config(page_title="Agent d'optimisation PostgreSQL", layout="wide")
     st.markdown(css(THEME), unsafe_allow_html=True)
     with st.sidebar:
-        st.markdown("### Agent PostgreSQL")
+        st.markdown(marque(56), unsafe_allow_html=True)
         page = st.radio("Écran", PAGES, key="page", on_change=fermer_e2)
         db = st.selectbox("Base", BASES, key="db", on_change=fermer_e2)
         st.caption(f"API : {client().base_url}")
