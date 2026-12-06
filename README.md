@@ -52,6 +52,20 @@ docker compose up -d --build      # base, API et interface ; attendre que db soi
 - Mémoire : avec moins de 4 Go pour la VM Docker, `/recommend` est lent dans le conteneur (97,7 s sur Q18, contre 15,3 s
   avec l'API lancée hors Docker, PR #56). Pour la démo, on peut lancer l'API hors Docker (voir plus bas).
 
+## Installation Windows (installeur)
+
+- **Prérequis** : Docker Desktop installé et démarré (« Engine running »). Aucun droit administrateur nécessaire.
+- **Installer** : double-clic sur `AgentPostgreSQL-Setup-1.0.0.exe` (construit par
+  `"C:\Program Files\Inno Setup 7\ISCC.exe" packaging\installeur.iss`, sortie dans `dist/`, non versionnée).
+- **Utiliser** : raccourci « Lancer l'agent » (menu Démarrer ou Bureau). Il démarre la base, l'API et l'interface
+  avec Docker Compose, attend l'API puis ouvre <http://localhost:8501>. « Arrêter l'agent » fait `docker compose stop`.
+- Le lanceur utilise toujours le projet Compose `ai-dev-projet` : il retrouve les conteneurs et le volume de données
+  déjà présents sur le poste. La désinstallation ne supprime ni les conteneurs ni le volume.
+- **Limite** : sur un autre PC, le premier lancement construit les images (plusieurs minutes, connexion Internet
+  requise) et **la base est vide** : l'écran « Requêtes lentes » reste vide tant que les données n'ont pas été générées
+  depuis un clone du dépôt (section suivante : `bash scripts/generate_tpch.sh`, `python scripts/load_tpch.py`,
+  `python scripts/run_workload.py`, environ 20 min pour la dernière).
+
 ## Préparer les données (une fois)
 
 La base démarre avec les extensions et les rôles, mais **sans données TPC-H** (non versionnées). Il faut les générer,
