@@ -186,11 +186,13 @@ def ecran_e1(db: str) -> None:
         key=f"e1_table_{db}",
         column_config={
             "Rang": st.column_config.NumberColumn("#", width="small"),
-            "Requête": st.column_config.TextColumn("Requête", width="large"),
+            "Requête": st.column_config.TextColumn("Requête", width="medium"),
             "Part du temps": st.column_config.ProgressColumn(
                 "Part du temps total", min_value=0, max_value=100, format="%.1f %%"
             ),
-            "Cause estimée (M1-est)": st.column_config.TextColumn(width="medium"),
+            "Cause estimée (M1-est)": st.column_config.TextColumn(
+                width="large", help="Cause estimée par M1-est sur le plan EXPLAIN seul"
+            ),
             "Appels": st.column_config.NumberColumn(format="%d"),
             "Moyen (ms)": st.column_config.NumberColumn(format="%.1f"),
             "Total (s)": st.column_config.NumberColumn(format="%.1f"),
@@ -269,6 +271,30 @@ def ecran_e2(db: str, queryid: int) -> None:
         st.markdown(journal_html(journal(res, n_lentes)), unsafe_allow_html=True)
     with principal:
         details_e2(res)
+    tableau_index_e2(res)
+
+
+# En-têtes courts : le tableau tient sur la largeur de l'écran sans coupure à droite.
+ENTETES_COURTS = {"Gain prédit M2 (%)": "Gain M2 (%)", "Gain vérifié HypoPG (%)": "Gain HypoPG (%)"}
+
+
+def tableau_index_e2(res: dict) -> None:
+    """Index candidats vérifiés par HypoPG, en pleine largeur sous les colonnes de E2."""
+    if not res["diagnostic"].get("recherche_index"):
+        return
+    reco = res.get("recommandation")
+    lignes = tableau_candidats(reco)
+    if not lignes:
+        return
+    seuil = (reco or {}).get("seuil_gain_pct", 20)
+    st.subheader("Index vérifiés par HypoPG")
+    st.caption(
+        f"Proposés si le gain vérifié dépasse {fr(seuil)} %. Ligne verte : proposé ; "
+        "lignes grises : rejetés (statut écrit dans la colonne « Statut »)."
+    )
+    df = pd.DataFrame(lignes).rename(columns=ENTETES_COURTS)
+    df = df[["Statut"] + [c for c in df.columns if c != "Statut"]]
+    st.dataframe(style_candidats(df, THEME), hide_index=True, use_container_width=True)
 
 
 def details_e2(res: dict) -> None:
@@ -294,15 +320,7 @@ def details_e2(res: dict) -> None:
                     unsafe_allow_html=True,
                 )  # fmt: skip
             if lignes:
-                seuil = (reco or {}).get("seuil_gain_pct", 20)
-                st.caption(
-                    f"Index vérifiés par HypoPG ; proposés si le gain vérifié dépasse "
-                    f"{fr(seuil)} %. Ligne verte : proposé ; lignes grises : rejetés "
-                    "(statut écrit dans la colonne « Statut »)."
-                )
-                df = pd.DataFrame(lignes)
-                df = df[["Statut"] + [c for c in df.columns if c != "Statut"]]
-                st.dataframe(style_candidats(df), hide_index=True, use_container_width=True)
+                st.caption("Tous les index vérifiés par HypoPG : tableau sous le journal.")
             if not any(x["Statut"] == STATUT_PROPOSE for x in lignes):
                 st.info(ligne_recommandation(diag, reco))
         script = res.get("script") or []
@@ -472,7 +490,7 @@ def page_modeles() -> None:
             "la teinte (du clair au bleu foncé) double la part de la ligne, la diagonale "
             "(bonnes réponses) est en gras. Source : results/m1_confusion.csv."
         )
-        st.dataframe(style_matrice(m), use_container_width=True)
+        st.dataframe(style_matrice(m, THEME), use_container_width=True)
     with st.expander("Tableau détaillé des métriques", expanded=False):
         if lignes:
             st.dataframe(pd.DataFrame(lignes), hide_index=True, use_container_width=True)
@@ -493,7 +511,8 @@ def main() -> None:
         page = st.radio("Écran", PAGES, key="page", on_change=fermer_e2)
         db = st.selectbox("Base", BASES, key="db", on_change=fermer_e2)
         st.caption(f"API : {client().base_url}")
-    entete(db)
+    # E3 porte sur sa propre base (liste « Base » de l'écran) : l'en-tête affiche celle-là.
+    entete(st.session_state.get("e3_db", db) if page == PAGES[1] else db)
     if page == PAGES[0]:
         if "e2" in st.session_state:
             ecran_e2(db, st.session_state["e2"])

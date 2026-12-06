@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 
 from src.agent.explain import fr, pct
-from src.ui.format import cause_fr, duree, temps_mesure_ms
+from src.ui.format import cause_fr, contraste, duree, luminance, temps_mesure_ms  # noqa: F401
 
 LOGO = Path(__file__).resolve().parent / "assets" / "logo.svg"
 NOM = "Agent PostgreSQL"
@@ -75,20 +75,7 @@ def theme_actif(valeur: str | None = None) -> str:
 # ---------------------------------------------------------------- contraste (WCAG 2.x)
 
 
-def _lineaire(c: int) -> float:
-    s = c / 255
-    return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
-
-
-def luminance(hexa: str) -> float:
-    r, g, b = (int(hexa[i : i + 2], 16) for i in (1, 3, 5))
-    return 0.2126 * _lineaire(r) + 0.7152 * _lineaire(g) + 0.0722 * _lineaire(b)
-
-
-def contraste(a: str, b: str) -> float:
-    """Rapport de contraste WCAG entre deux couleurs #RRGGBB (de 1 à 21)."""
-    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
-    return (la + 0.05) / (lb + 0.05)
+# luminance et contraste sont définis dans src/ui/format.py (aussi utilisés par la matrice).
 
 
 # ---------------------------------------------------------------- CSS (un seul bloc)

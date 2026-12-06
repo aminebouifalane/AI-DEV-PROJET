@@ -369,7 +369,7 @@ def test_e2_bandeau_onglets_et_etapes_de_l_agent():
     assert not at.exception
     metriques = {m.label: m.value for m in at.metric}
     assert metriques["Cause prédite (M1) · confiance 98 %"] == "jointure inadaptée"
-    assert metriques["Meilleur gain vérifié (HypoPG) · index proposé"] == "43,9 %"
+    assert metriques["Gain HypoPG · index proposé"] == "43,9 %"
     assert any(k.startswith("Temps mesuré (EXPLAIN ANALYZE)") for k in metriques)
     assert [t.label for t in at.tabs] == ["Recommandation", "Diagnostic", "Plan"]
     statut = at.status[0]
@@ -391,7 +391,7 @@ def test_e2_bandeau_sans_execution_ni_proposition():
     at = analyser(lancer(FakeClient(reco=reco)))
     metriques = {m.label: m.value for m in at.metric}
     assert metriques["Temps mesuré · plan estimé seul"] == "non exécutée"
-    assert "Meilleur gain vérifié (HypoPG) · aucun index proposé" in metriques
+    assert "Gain HypoPG · aucun index proposé" in metriques
     assert any(k.startswith("Cause estimée sans exécution (M1-est)") for k in metriques)
 
 
@@ -488,3 +488,15 @@ def test_interface_sans_matplotlib():
     )
     r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-2000:]
+
+
+def test_e3_en_tete_affiche_la_base_de_la_requete():
+    """T21 : E3 porte sur la base choisie dans l'écran, pas sur celle de la barre latérale."""
+    at = lancer(FakeClient())
+    at.sidebar.radio(key="page").set_value("Estimation").run()
+    at.selectbox(key="e3_db").select("tpch_sf01").run()
+    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
+    assert "Base : tpch_sf01" in entete and at.sidebar.selectbox(key="db").value == "tpch"
+    at.sidebar.radio(key="page").set_value("Requêtes lentes").run()
+    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
+    assert "Base : tpch<" in entete or "Base : tpch</span>" in entete

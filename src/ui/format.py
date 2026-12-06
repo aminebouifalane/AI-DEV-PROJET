@@ -308,14 +308,30 @@ def nom_requete(r: dict) -> str:
     return f"{nom} · {' '.join(r['query'].split())[:60]}"
 
 
-def style_candidats(df: pd.DataFrame):
+# (fond, texte) des lignes du tableau des candidats, par thème (T21 : thème sombre).
+COULEURS_CANDIDATS = {
+    "clair": {"propose": ("#DCEFD9", "#1E4620"), "rejete": ("#ECEFF3", "#5B6573")},
+    "sombre": {"propose": ("#14532D", "#DCFCE7"), "rejete": ("#111A2E", "#B4C0D0")},
+}
+# (fond vide, fond plein, texte sur fond clair, texte sur fond foncé) de la matrice.
+COULEURS_MATRICE = {
+    # texte noir (et non marine) : seul choix à >= 4,5:1 sur toutes les teintes moyennes
+    "clair": (FOND, BLEU, "#000000", "#FFFFFF"),
+    "sombre": ("#111A2E", "#0E7490", "#F1F5F9", "#FFFFFF"),
+}
+
+
+def style_candidats(df: pd.DataFrame, theme: str = "clair"):
     """Ligne proposée sur fond vert, lignes rejetées en gris ; le statut reste écrit."""
+    c = COULEURS_CANDIDATS[theme]
 
     def ligne(row: pd.Series) -> list[str]:
         if row["Statut"] == STATUT_PROPOSE:
-            css = "background-color: #DCEFD9; color: #1E4620; font-weight: 600"
+            fond, texte = c["propose"]
+            css = f"background-color: {fond}; color: {texte}; font-weight: 600"
         else:
-            css = "background-color: #ECEFF3; color: #5B6573"
+            fond, texte = c["rejete"]
+            css = f"background-color: {fond}; color: {texte}"
         return [css] * len(row)
 
     return df.style.apply(ligne, axis=1)
@@ -332,13 +348,13 @@ def bandeau_e2(res: dict) -> list[tuple[str, str]]:
 
     reco = res.get("recommandation")
     if not diag.get("recherche_index"):
-        out.append(("Meilleur gain vérifié (HypoPG) · pas de recherche d'index", "sans objet"))
+        out.append(("Gain HypoPG · sans recherche d'index", "sans objet"))
     else:
         gains = [v["gain_pct"] for v in (reco or {}).get("verifies", [])]
         propose = bool((reco or {}).get("proposes"))
         quoi = "index proposé" if propose else "aucun index proposé"
         valeur = f"{fr(max(gains), 1)} %" if gains else "aucun candidat"
-        out.append((f"Meilleur gain vérifié (HypoPG) · {quoi}", valeur))
+        out.append((f"Gain HypoPG · {quoi}", valeur))
 
     if execute:
         out.append(("Temps mesuré (EXPLAIN ANALYZE)", duree(temps_mesure_ms(plan.get("json", [])))))
@@ -417,15 +433,32 @@ def matrice_confusion(path: Path = RESULTS / "m1_confusion.csv", methode: str = 
     return m
 
 
+def _lineaire(c: int) -> float:
+    x = c / 255
+    return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+
+
+def luminance(hexa: str) -> float:
+    r, g, b = (int(hexa[i : i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * _lineaire(r) + 0.7152 * _lineaire(g) + 0.0722 * _lineaire(b)
+
+
+def contraste(a: str, b: str) -> float:
+    """Rapport de contraste WCAG entre deux couleurs #RRGGBB (de 1 à 21)."""
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
 def _melange(a: str, b: str, t: float) -> str:
     ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
     cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(ca, cb, strict=True))
 
 
-def style_matrice(m: pd.DataFrame):
-    """Fond calculé à la main (sans matplotlib) : intensité = part de la ligne, du fond clair
-    au bleu ; texte blanc sur fond foncé. L'effectif reste écrit dans chaque cellule."""
+def style_matrice(m: pd.DataFrame, theme: str = "clair"):
+    """Fond calculé à la main (sans matplotlib) : intensité = part de la ligne, du fond vide
+    au fond plein ; texte lisible sur chaque fond. L'effectif reste écrit dans chaque cellule."""
+    vide, plein, texte_clair, texte_fonce = COULEURS_MATRICE[theme]
     causes = [c for c in m.columns if c != "Bien classés"]
 
     def ligne(row: pd.Series) -> list[str]:
@@ -435,10 +468,11 @@ def style_matrice(m: pd.DataFrame):
             if c not in causes:
                 out.append("font-weight: 600")
                 continue
-            t = row[c] / total
-            texte = "#FFFFFF" if t > 0.5 else MARINE
+            fond = _melange(vide, plein, row[c] / total)
+            # texte le plus lisible sur ce fond (contraste WCAG calculé)
+            texte = max((texte_clair, texte_fonce), key=lambda x: contraste(x, fond))
             gras = "; font-weight: 700" if c == row.name else ""
-            out.append(f"background-color: {_melange(FOND, BLEU, t)}; color: {texte}{gras}")
+            out.append(f"background-color: {fond}; color: {texte}{gras}")
         return out
 
     return m.style.apply(ligne, axis=1)

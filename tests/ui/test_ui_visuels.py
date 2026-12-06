@@ -6,8 +6,18 @@ import re
 import tomllib
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
+from src.ui.format import (
+    COULEURS_CANDIDATS,
+    COULEURS_MATRICE,
+    _melange,
+    matrice_confusion,
+    style_candidats,
+    style_matrice,
+    tableau_candidats,
+)
 from src.ui.visuels import (
     ANALYSE,
     API_KO,
@@ -310,3 +320,39 @@ def test_carte_m3_fiable_et_non_fiable():
 def test_pourcentage_jamais_coupe_en_fin_de_ligne():
     assert texte("confiance 98 %") == "confiance 98 %"
     assert "98 %" in chemin_html(etapes_agent(reponse_q18()))
+
+
+# ---------------------------------------------------------------- tableaux au thème sombre
+
+
+@pytest.mark.parametrize("theme", ["clair", "sombre"])
+def test_lignes_du_tableau_des_candidats_lisibles(theme):
+    fond, texte_ = COULEURS_CANDIDATS[theme]["propose"]
+    assert contraste(texte_, fond) >= 7.0  # ligne proposée : texte principal
+    fond, texte_ = COULEURS_CANDIDATS[theme]["rejete"]
+    assert contraste(texte_, fond) >= 4.5  # lignes rejetées : texte secondaire (gris)
+
+
+def test_tableau_des_candidats_couleurs_du_theme_sombre():
+    df = pd.DataFrame(tableau_candidats(T10_Q18["recommandation"]))
+    ctx = style_candidats(df, SOMBRE)._compute().ctx
+    fond_propose, fond_rejete = (COULEURS_CANDIDATS[SOMBRE][k][0] for k in ("propose", "rejete"))
+    vertes = {r for (r, _), css in ctx.items() if ("background-color", fond_propose) in css}
+    grises = {r for (r, _), css in ctx.items() if ("background-color", fond_rejete) in css}
+    assert len(vertes) == 1 and len(grises) == 3
+    assert "#DCEFD9" not in style_candidats(df, SOMBRE).to_html()  # plus de fond clair
+
+
+@pytest.mark.parametrize("theme", ["clair", "sombre"])
+def test_matrice_lisible_du_fond_vide_au_fond_plein(theme):
+    vide, plein, texte_clair, texte_fonce = COULEURS_MATRICE[theme]
+    assert contraste(texte_clair, vide) >= 7.0  # cellule à 0 %
+    assert contraste(texte_fonce, plein) >= 4.5  # cellule à 100 %
+    for i in range(101):  # toutes les teintes : le meilleur des deux textes reste lisible
+        fond = _melange(vide, plein, i / 100)
+        assert max(contraste(texte_clair, fond), contraste(texte_fonce, fond)) >= 4.5
+
+
+def test_matrice_sombre_sans_teinte_claire():
+    html = style_matrice(matrice_confusion(), SOMBRE).to_html()
+    assert "#F5F7FA" not in html and COULEURS_MATRICE[SOMBRE][1] in html
