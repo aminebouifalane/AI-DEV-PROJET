@@ -15,6 +15,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src/ src/
 COPY results/ results/
+# Thème de l'interface (T21 : sombre, accent cyan), lu par Streamlit dans le dossier de travail.
+COPY .streamlit/ .streamlit/
 
 RUN useradd --create-home --uid 1000 app
 USER app
