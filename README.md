@@ -21,7 +21,7 @@ Détails : [descriptif du projet](docs/semaine1/1-descriptif.md) · [équipe](do
 
 ## Résultats
 
-Rapport final : [`docs/rapport.md`](docs/rapport.md) · fiches des modèles : [`docs/models/`](docs/models/) ·
+Rapport final : [`docs/rapport.pdf`](docs/rapport.pdf) · présentation : [`docs/presentation.pdf`](docs/presentation.pdf) · fiches des modèles : [`docs/models/`](docs/models/) ·
 indicateurs : [`results/metrics.json`](results/metrics.json).
 
 | Objectif de L1 (1.9) | Mesuré | Atteint |
@@ -120,13 +120,7 @@ par connexion (PR #54).
 npx @marp-team/marp-cli docs/diaporama.md --pdf
 ```
 
-- Rapport : [`docs/rapport.md`](docs/rapport.md), export en PDF (`docs/rapport.pdf`) par Edge ou Chrome en mode
-  headless, sans téléchargement :
-
-```bash
-pip install markdown==3.11.4
-python scripts/rapport_pdf.py
-```
+- Rapport : le rapport final est [`docs/rapport.pdf`](docs/rapport.pdf) ; l'ancienne version source est archivée dans [`docs/archive/rapport_v1.md`](docs/archive/rapport_v1.md).
 
 ## Lancer les tests
 
