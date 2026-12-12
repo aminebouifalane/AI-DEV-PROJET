@@ -83,16 +83,18 @@ def test_parcours_34_et_e3_sur_la_vraie_api(ui_client):
     assert not at.exception, at.exception
     assert not at.error, [e.value for e in at.error]
     assert at.title[0].value == "Requêtes lentes"
-    assert "Connecté à `tpch` – lecture seule (`readonly_user`)" in at.info[0].value
+    barre = next(m.value for m in at.markdown if 'class="ag-barre"' in m.value)
+    assert "tpch</strong>" in barre and "Lecture seule (readonly_user)" in barre
+    assert "API joignable" in barre and "Relevé du " in barre
 
     at.selectbox(key="e1_choix").set_value(q18).run()  # = clic sur la ligne de Q18
     next(b for b in at.button if b.label == "Analyser").click().run()
     assert not at.error, [e.value for e in at.error]
-    assert at.title[0].value == "Diagnostic et recommandation"
-    assert at.status[0].label == "Analyse terminée"
+    assert at.title[0].value == "Analyse de q18"
+    assert any("de coût estimé, vérifié par HypoPG" in m.value for m in at.markdown)
     script = next(c.value for c in at.code if c.value.startswith("CREATE INDEX"))
     assert script == "CREATE INDEX ON lineitem (l_orderkey, l_quantity);"
-    next(b for b in at.button if b.label.startswith("← Retour")).click().run()
+    next(b for b in at.button if b.label == "← Requêtes lentes").click().run()
     assert at.title[0].value == "Requêtes lentes"
 
     at.sidebar.radio(key="page").set_value("Estimation").run()

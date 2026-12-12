@@ -1,5 +1,5 @@
 """T12 : interface Streamlit (livrable 3, section 3.3 : E1, E2, E3 et page « Modèles »).
-T20 : finition pour la soutenance (thème, tableau à sélection, onglets, cartes), même logique.
+T20, T21, T23 : mise en forme (thème, verdict, tableaux), même logique.
 
 Branchée uniquement sur l'API de T11 (API_URL, défaut http://127.0.0.1:8000) : aucune
 connexion à la base. La page « Modèles » lit les fichiers versionnés results/m*_metrics.json
@@ -20,56 +20,61 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:  # streamlit run ajoute src/ui au chemin, pas la racine
     sys.path.insert(0, str(ROOT))
 
-import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from src.agent.explain import fr, ligne_recommandation, pct  # noqa: E402
 from src.ui.client import TIMEOUT_RECOMMEND_S, ApiClient, ApiError  # noqa: E402
 from src.ui.format import (  # noqa: E402
+    N_REQUETES,
     SAISIE_LIBRE,
-    STATUT_PROPOSE,
-    bandeau_e2,
+    bilan_objectifs,
     cause_fr,
+    date_fr,
     decisive,
-    etiquette,
     exemples_e3,
+    faits_e2,
+    insecable,
     matrice_confusion,
     md,
     metriques_modeles,
     motif_non_fiable,
+    nom_court,
     nom_requete,
-    objectifs_l1,
-    plan_markdown,
-    style_candidats,
-    style_matrice,
+    resume_e1,
+    style_e1,
     tableau_candidats,
     tableau_e1,
-    temps_mesure_ms,
 )
 from src.ui.visuels import (  # noqa: E402
     ANALYSE,
     EN_VEILLE,
     INTERROMPU,
     TERMINE,
-    TITRE_CHEMIN,
-    barre_cout_html,
+    attente_html,
     barre_etat,
+    candidats_html,
     carte_m3_html,
-    chemin_html,
+    cartes_html,
     css,
     etapes_agent,
+    etapes_html,
+    faits_html,
     jauge_html,
     journal,
     journal_html,
     marque,
+    matrice_html,
+    modeles_html,
     nombre,
-    temps,
+    plan_html,
     theme_actif,
+    verdict_html,
+    vide_html,
 )
 
 PAGES = ("Requêtes lentes", "Estimation", "Modèles")
 BASES = ("tpch", "tpch_sf01")
-SANS_EXECUTION = "cause estimée sans exécution"
+PESE = "Caractéristiques qui ont le plus pesé"  # ligne_decisives (src/agent/explain.py)
 NON_FIABLE = "Estimation non fiable"
 ALERTE_NON_EVALUABLE = "Alerte de lenteur non évaluable : estimation non fiable."
 AVERTISSEMENT_INDEX = (
@@ -77,8 +82,12 @@ AVERTISSEMENT_INDEX = (
     "est un gain de coût estimé par l'optimiseur, pas un gain de temps garanti."
 )
 
-# Thème : un seul bloc CSS, produit par src/ui/visuels.css() (UI_THEME=clair : thème T20).
+# Thème : un seul bloc CSS, produit par src/ui/visuels.css() (UI_THEME=clair : thème de secours).
 THEME = theme_actif()
+
+
+def afficher(html: str) -> None:
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def client() -> ApiClient:
@@ -88,18 +97,12 @@ def client() -> ApiClient:
     return st.session_state["client"]
 
 
-def appel(fn, *args, **kwargs):
-    """Appelle l'API ; en cas d'erreur, l'affiche et renvoie None. La barre d'état passe à
-    « J'analyse… » pendant l'appel, puis à « Terminé » ou « Interrompu (erreur) »."""
-    agent(ANALYSE)
-    try:
-        res = fn(*args, **kwargs)
-    except ApiError as exc:
-        agent(INTERROMPU)
-        st.error(exc.message)
-        return None
-    agent(TERMINE)
-    return res
+def retenir(cle: str, defaut: object) -> None:
+    """Streamlit oublie la valeur d'un champ dès qu'il n'est plus affiché : on la garde, pour
+    retrouver l'écran tel qu'on l'a quitté. À appeler juste avant de dessiner le champ."""
+    if cle not in st.session_state:
+        st.session_state[cle] = st.session_state.get(f"_memo_{cle}", defaut)
+    st.session_state[f"_memo_{cle}"] = st.session_state[cle]
 
 
 def ouvrir_e2(queryid: int) -> None:
@@ -110,8 +113,10 @@ def fermer_e2() -> None:
     st.session_state.pop("e2", None)
 
 
-# Zone de l'en-tête du rendu en cours : redessinée quand l'état de l'agent change.
-_ENTETE: dict = {}
+# ---------------------------------------------------------------- ligne d'état et logo
+
+# Zones du rendu en cours : redessinées quand l'état de l'agent change.
+_ETAT: dict = {}
 
 
 def sante() -> tuple[bool, str]:
@@ -122,85 +127,107 @@ def sante() -> tuple[bool, str]:
     return ok, "" if ok else "/health ne répond pas « ok »"
 
 
-def dessiner_entete() -> None:
-    e = _ENTETE
-    html = barre_etat(e["db"], e["ok"], e["detail"],
-                      st.session_state.get("agent_etat", EN_VEILLE),
-                      st.session_state.get("agent_maj"))  # fmt: skip
-    e["zone"].markdown(html, unsafe_allow_html=True)
+def dessiner_etat() -> None:
+    etat = st.session_state.get("agent_etat", EN_VEILLE)
+    _ETAT["logo"].markdown(marque(36, analyse=etat == ANALYSE), unsafe_allow_html=True)
+    _ETAT["barre"].markdown(
+        barre_etat(_ETAT["db"], _ETAT["ok"], _ETAT["detail"], etat,
+                   st.session_state.get("agent_maj"), _ETAT.get("releve")),
+        unsafe_allow_html=True,
+    )  # fmt: skip
 
 
 def agent(etat: str) -> None:
-    """Change l'état affiché de l'agent ; l'heure est celle de la dernière réponse de l'API."""
+    """Change l'état affiché de l'agent ; l'heure est celle de la fin de l'analyse."""
     st.session_state["agent_etat"] = etat
     if etat != ANALYSE:
-        st.session_state["agent_maj"] = datetime.now().strftime("%H:%M:%S")
-    if _ENTETE:
-        dessiner_entete()
+        st.session_state["agent_maj"] = datetime.now().strftime("%H:%M")
+    dessiner_etat()
 
 
-def entete(db: str) -> None:
-    ok, detail = sante()
-    _ENTETE.clear()
-    _ENTETE.update(db=db, ok=ok, detail=detail, zone=st.empty())
-    dessiner_entete()
+def analyser(fn, *args) -> tuple[dict | None, str]:
+    """Appel à l'API qui fait travailler l'agent : (réponse, "") ou (None, message d'erreur)."""
+    agent(ANALYSE)
+    try:
+        res = fn(*args)
+    except ApiError as exc:
+        agent(INTERROMPU)
+        return None, exc.message
+    agent(TERMINE)
+    return res, ""
 
 
 # ---------------------------------------------------------------- E1
 
 
 def ecran_e1(db: str) -> None:
-    haut = st.columns([5, 1])
-    haut[0].title("Requêtes lentes")
+    titre, action = st.columns([5, 1], vertical_alignment="center")
+    titre.title("Requêtes lentes", anchor=False)
     cles = st.session_state.setdefault("e1", {})
-    rafraichir = haut[1].button(
-        "Rafraîchir", help="Relit pg_stat_statements et recalcule les causes"
+    rafraichir = action.button(
+        "Rafraîchir",
+        help="Relit pg_stat_statements et recalcule les causes",
+        use_container_width=True,
     )
     if rafraichir or db not in cles:
-        with st.spinner("Lecture de pg_stat_statements et cause estimée par M1-est…"):
-            res = appel(client().slow_queries, db, 10, refresh=rafraichir)
-        if res is None:
-            return
-        cles[db] = res
+        try:
+            with st.spinner("Lecture de pg_stat_statements…"):
+                cles[db] = client().slow_queries(db, N_REQUETES, refresh=rafraichir)
+        except ApiError as exc:
+            if _ETAT["ok"]:  # sinon la ligne d'état donne déjà ce message
+                st.error(exc.message)
+            if db not in cles:
+                afficher(
+                    vide_html(
+                        "La liste des requêtes n'a pas pu être lue",
+                        "L'API ou la base ne répond pas.",
+                        "Vérifier que les services sont démarrés, puis cliquer sur « Rafraîchir ».",
+                    )
+                )
+                return
     res = cles[db]
-    st.info(
-        f"Connecté à `{res['base']}` – lecture seule (`readonly_user`) · "
-        f"dernier rafraîchissement : {res['rafraichi_le']}"
-        + (" (cache de l'API)" if res.get("en_cache") else "")
-    )
+    _ETAT["releve"] = date_fr(res["rafraichi_le"])
+    dessiner_etat()
     reqs = sorted(res["requetes"], key=lambda r: r.get("part_temps_total") or 0, reverse=True)
     if not reqs:
-        st.warning("pg_stat_statements est vide pour cette base : lancer la charge (T3).")
+        afficher(
+            vide_html(
+                f"Aucune requête enregistrée sur {db}",
+                "PostgreSQL n'a encore compté aucune requête sur cette base. C'est normal après "
+                "une remise à zéro des statistiques ou un arrêt brutal du serveur.",
+                "Utiliser l'application ou lancer quelques requêtes sur cette base, puis cliquer "
+                "sur « Rafraîchir ».",
+            )
+        )
         return
-    st.caption(
-        "Cause : M1-est sur le plan obtenu par EXPLAIN seul (« " + SANS_EXECUTION + " »). "
-        "Tri par part du temps total décroissante ; cliquer une ligne pour la sélectionner, "
-        "puis « Analyser »."
-    )
+    afficher(cartes_html(resume_e1(reqs)))
     event = st.dataframe(
-        tableau_e1(reqs),
+        style_e1(tableau_e1(reqs)),
         hide_index=True,
         use_container_width=True,
+        height=402,  # 10 lignes et demie : la ligne coupée montre que la liste continue
         on_select="rerun",
         selection_mode="single-row",
         key=f"e1_table_{db}",
         column_config={
-            "Rang": st.column_config.NumberColumn("#", width="small"),
-            "Requête": st.column_config.TextColumn("Requête", width="medium"),
-            "Part du temps": st.column_config.ProgressColumn(
-                "Part du temps total", min_value=0, max_value=100, format="%.1f %%"
+            "#": st.column_config.NumberColumn(width=40),
+            "Requête": st.column_config.TextColumn(width=80),
+            "Part du temps": st.column_config.NumberColumn(
+                width=110, help="Part du temps total de la base"
             ),
-            "Cause estimée (M1-est)": st.column_config.TextColumn(
-                width="large", help="Cause estimée par M1-est sur le plan EXPLAIN seul"
+            "Moyen (ms)": st.column_config.NumberColumn(width=100),
+            "Total (s)": st.column_config.NumberColumn(width=85),
+            "Appels": st.column_config.NumberColumn(width=75),
+            "Cause estimée": st.column_config.TextColumn(
+                width=250, help="Estimée par M1-est sur le plan EXPLAIN, sans exécution"
             ),
-            "Appels": st.column_config.NumberColumn(format="%d"),
-            "Moyen (ms)": st.column_config.NumberColumn(format="%.1f"),
-            "Total (s)": st.column_config.NumberColumn(format="%.1f"),
+            "Confiance": st.column_config.NumberColumn(width=90),
+            "SQL": st.column_config.TextColumn(width=420),
         },
     )
     ids = [r["queryid"] for r in reqs]
-    noms = {r["queryid"]: nom_requete(r) for r in reqs}
-    # La ligne cliquée alimente la liste « Requête sélectionnée » (seulement quand la
+    par_id = {r["queryid"]: r for r in reqs}
+    # La ligne cochée alimente la liste « Requête sélectionnée » (seulement quand la
     # sélection du tableau change, pour ne pas écraser un choix fait dans la liste).
     lignes = list(getattr(getattr(event, "selection", None), "rows", []) or [])
     if lignes != st.session_state.get("_e1_sel_prec"):
@@ -210,164 +237,129 @@ def ecran_e1(db: str) -> None:
     if st.session_state.get("e1_choix") not in ids:
         st.session_state.pop("e1_choix", None)
     choix_col, bouton_col = st.columns([5, 1], vertical_alignment="bottom")
-    choix = choix_col.selectbox("Requête sélectionnée", ids, format_func=noms.get, key="e1_choix")
+    choix = choix_col.selectbox(
+        "Requête à analyser (cocher une ligne du tableau ou choisir ici)",
+        ids,
+        format_func=lambda i: nom_requete(par_id[i]),
+        key="e1_choix",
+    )
     bouton_col.button("Analyser", type="primary", on_click=ouvrir_e2, args=(choix,),
                       use_container_width=True)  # fmt: skip
+    r = par_id[choix]
+    if r.get("cause_estimee") is None and r.get("libelle"):
+        st.caption(md(f"Cause non calculée : {r['libelle']}"))
+    st.code(r["query"], language="sql")
 
 
 # ---------------------------------------------------------------- E2
 
 
-def appeler_agent(db: str, queryid: int) -> dict | None:
-    """/recommend sous st.status, avec le logo (antenne qui pulse) : l'API répond en une fois,
-    les étapes sont affichées ensuite avec leurs vrais résultats (chemin_html)."""
-    erreur = None
-    with st.status(
-        f"L'agent analyse la requête : jusqu'à 2 min (délai de l'interface : "
-        f"{TIMEOUT_RECOMMEND_S:.0f} s)…",
-        expanded=True,
-    ) as statut:
-        st.markdown(marque(56, analyse=True), unsafe_allow_html=True)
-        agent(ANALYSE)
-        try:
-            res = client().recommend(queryid, db)
-        except ApiError as exc:
-            res, erreur = None, exc
-        agent(TERMINE if erreur is None else INTERROMPU)
-        statut.update(
-            label="Analyse terminée" if erreur is None else "Analyse interrompue (erreur)",
-            state="complete" if erreur is None else "error",
-            expanded=False,
-        )
-    if erreur is not None:
-        st.error(erreur.message)
-    return res
-
-
 def ecran_e2(db: str, queryid: int) -> None:
-    st.button("← Retour aux requêtes lentes", on_click=fermer_e2)
-    st.title("Diagnostic et recommandation")
+    connues = (st.session_state.get("e1", {}).get(db) or {}).get("requetes", [])
+    nom = next((nom_court(r) for r in connues if r["queryid"] == queryid), str(queryid))
+    titre, action = st.columns([4, 1], vertical_alignment="center")
+    titre.title(f"Analyse de {nom}", anchor=False)
+    action.button("← Requêtes lentes", on_click=fermer_e2, use_container_width=True)
     cache = st.session_state.setdefault("e2_cache", {})
     if (db, queryid) not in cache:
-        res = appeler_agent(db, queryid)
+        zone = st.empty()
+        zone.markdown(attente_html(nom, TIMEOUT_RECOMMEND_S), unsafe_allow_html=True)
+        res, erreur = analyser(client().recommend, queryid, db)
+        zone.empty()
         if res is None:
+            st.error(erreur)
+            st.button("Relancer l'analyse", type="primary")
             return
         cache[(db, queryid)] = res
     res = cache[(db, queryid)]
-    st.caption(f"queryid {queryid} · {res.get('source', '')} · base `{db}`")
-    st.markdown(
-        f'<div class="ag-sous-titre">{TITRE_CHEMIN}</div>{chemin_html(etapes_agent(res))}',
-        unsafe_allow_html=True,
-    )
+    diag, reco = res["diagnostic"], res.get("recommandation")
 
-    for col, (libelle, valeur) in zip(st.columns(3), bandeau_e2(res), strict=True):
-        with col.container(border=True):
-            st.metric(libelle, valeur)
-
-    e1 = st.session_state.get("e1", {}).get(db)
-    n_lentes = len(e1["requetes"]) if e1 else None
-    principal, colonne_journal = st.columns([3, 1], gap="medium")
-    with colonne_journal:
-        st.markdown(journal_html(journal(res, n_lentes)), unsafe_allow_html=True)
-    with principal:
-        details_e2(res)
-    tableau_index_e2(res)
-
-
-# En-têtes courts : le tableau tient sur la largeur de l'écran sans coupure à droite.
-ENTETES_COURTS = {"Gain prédit M2 (%)": "Gain M2 (%)", "Gain vérifié HypoPG (%)": "Gain HypoPG (%)"}
-
-
-def tableau_index_e2(res: dict) -> None:
-    """Index candidats vérifiés par HypoPG, en pleine largeur sous les colonnes de E2."""
-    if not res["diagnostic"].get("recherche_index"):
-        return
-    reco = res.get("recommandation")
-    lignes = tableau_candidats(reco)
-    if not lignes:
-        return
-    seuil = (reco or {}).get("seuil_gain_pct", 20)
-    st.subheader("Index vérifiés par HypoPG")
-    st.caption(
-        f"Proposés si le gain vérifié dépasse {fr(seuil)} %. Ligne verte : proposé ; "
-        "lignes grises : rejetés (statut écrit dans la colonne « Statut »)."
-    )
-    df = pd.DataFrame(lignes).rename(columns=ENTETES_COURTS)
-    df = df[["Statut"] + [c for c in df.columns if c != "Statut"]]
-    st.dataframe(style_candidats(df, THEME), hide_index=True, use_container_width=True)
-
-
-def details_e2(res: dict) -> None:
-    """Onglets de E2 (Recommandation, Diagnostic, Plan)."""
-    diag, plan = res["diagnostic"], res["plan"]
-
-    reco_tab, diag_tab, plan_tab = st.tabs(["Recommandation", "Diagnostic", "Plan"])
-
-    with reco_tab:
-        reco = res.get("recommandation")
-        if not diag.get("recherche_index"):
-            st.info(ligne_recommandation(diag, None))
-        else:
-            lignes = tableau_candidats(reco)
-            verifies = (reco or {}).get("verifies") or []
-            if verifies:
-                best = max(verifies, key=lambda v: v["gain_pct"])
-                propose = best["ddl"] in {p["ddl"] for p in (reco or {}).get("proposes", [])}
-                quoi = "Index proposé" if propose else "Meilleur index testé, non proposé"
-                st.markdown(
-                    barre_cout_html(best.get("cout_avant"), best.get("cout_apres"),
-                                    best.get("gain_pct"), f"{quoi} : {best['ddl']}"),
-                    unsafe_allow_html=True,
-                )  # fmt: skip
-            if lignes:
-                st.caption("Tous les index vérifiés par HypoPG : tableau sous le journal.")
-            if not any(x["Statut"] == STATUT_PROPOSE for x in lignes):
-                st.info(ligne_recommandation(diag, reco))
-        script = res.get("script") or []
-        if script:
-            st.markdown("**Copier le script** (bouton de copie en haut à droite du bloc)")
-            st.code("\n".join(script), language="sql")
-            st.warning(AVERTISSEMENT_INDEX)
-
-    with diag_tab:
-        gauche, droite = st.columns([1, 1])
-        with gauche, st.container(border=True):
-            titre = "Cause prédite" if plan.get("execute") else "Cause estimée sans exécution"
-            st.markdown(f"### {titre} : {etiquette(diag['cause'], diag['confiance'])}")
-            st.caption(f"{diag['modele']} · {diag['libelle_modele']}")
-            st.markdown(jauge_html(diag.get("confiance"), f"Confiance de {diag['modele']}"),
-                        unsafe_allow_html=True)  # fmt: skip
-            if not plan.get("execute"):
-                st.warning(f"**{SANS_EXECUTION.capitalize()}** ({diag['modele']}) : "
-                           "les valeurs mesurées (act_*) ne sont pas disponibles.")  # fmt: skip
-            if diag.get("hors_domaine"):
-                st.warning(f"Hors domaine : {diag['hors_domaine']}")
-            st.markdown("**Ce qui a le plus pesé**")
-            for d in diag.get("decisives", []):
-                st.markdown(f"- {md(decisive(d))}")
-            regles = diag.get("regles") or {}
-            if regles:
-                st.caption(
-                    f"Second avis (règles) : {cause_fr(regles.get('cause'))}, "
-                    f"{regles.get('justification', '')}"
-                )
+    with st.container(border=True):
+        gauche, droite = st.columns(2, gap="large", vertical_alignment="center")
+        with gauche:
+            afficher(verdict_html(res, ligne_recommandation(diag, reco)))
         with droite:
-            st.markdown("**Explication**")
-            st.markdown("\n".join(f"- {md(ligne)}" for ligne in res.get("explication", [])))
+            afficher(faits_html(faits_e2(res)))
+            script = res.get("script") or []
+            if script:
+                st.code("\n".join(script), language="sql", wrap_lines=True)
+                st.caption(AVERTISSEMENT_INDEX)
 
-    with plan_tab:
-        mesure = temps_mesure_ms(plan.get("json", []))
-        if plan.get("execute"):
-            st.markdown(f"Mode `{plan['mode']}` · temps d'exécution mesuré : **{temps(mesure)}**")
-        else:
+    afficher(etapes_html(etapes_agent(res)))
+    onglets = st.tabs(["Recommandation", "Diagnostic", "Plan", "Journal"])
+    with onglets[0]:
+        onglet_recommandation(res)
+    with onglets[1]:
+        onglet_diagnostic(res)
+    with onglets[2]:
+        onglet_plan(res)
+    with onglets[3]:
+        afficher(journal_html(journal(res, len(connues) or None)))
+    st.caption(f"`queryid {queryid}` · {md(res.get('source', ''))}")
+
+
+def onglet_recommandation(res: dict) -> None:
+    diag, reco = res["diagnostic"], res.get("recommandation")
+    candidats = tableau_candidats(reco)
+    if not candidats:
+        st.info(ligne_recommandation(diag, reco))
+        return
+    afficher(candidats_html(candidats))
+    seuil = fr((reco or {}).get("seuil_gain_pct", 20))
+    st.caption(
+        insecable(
+            f"Un index est proposé si HypoPG vérifie un gain de plus de {seuil} %. "
+            "« Hors domaine » : M2 n'a pas appris ce type d'index, HypoPG le teste quand même."
+        )
+    )
+
+
+def onglet_diagnostic(res: dict) -> None:
+    diag, plan = res["diagnostic"], res["plan"]
+    explication = res.get("explication", [])
+    gauche, droite = st.columns(2, gap="large")
+    with gauche:
+        titre = "Cause prédite" if plan.get("execute") else "Cause estimée sans exécution"
+        st.subheader(f"{titre} : {cause_fr(diag['cause'])}", anchor=False)
+        afficher(jauge_html(diag.get("confiance"), f"Confiance de {diag['modele']}"))
+        if not plan.get("execute"):
             st.warning(
-                f"Plan estimé, requête non exécutée (`{plan['mode']}`)"
-                + (f" : {plan['repli']}" if plan.get("repli") else "")
+                f"**Cause estimée sans exécution** ({diag['modele']}) : la requête n'a pas été "
+                "exécutée, aucune valeur mesurée n'est disponible."
             )
-        if plan.get("json"):
-            st.markdown(plan_markdown(plan["json"]))
-        with st.expander("Requête analysée (SQL)"):
-            st.code(res["sql"], language="sql")
+        if diag.get("hors_domaine"):
+            st.warning(f"Hors domaine : {diag['hors_domaine']}")
+        decisives = diag.get("decisives", [])
+        if decisives:
+            st.subheader("Ce qui a le plus pesé", anchor=False)
+            afficher(faits_html([decisive(d) for d in decisives]))
+    with droite:
+        st.subheader("Explication", anchor=False)
+        # Les caractéristiques décisives sont déjà à gauche : pas deux fois à l'écran.
+        st.markdown(
+            "\n".join(f"- {md(insecable(x))}" for x in explication if not x.startswith(PESE))
+        )
+        regles = diag.get("regles") or {}
+        if regles and not any(x.startswith("Second avis") for x in explication):
+            st.caption(
+                f"Second avis (règles) : {cause_fr(regles.get('cause'))}, "
+                f"{md(regles.get('justification', ''))}"
+            )
+
+
+def onglet_plan(res: dict) -> None:
+    plan = res["plan"]
+    if plan.get("execute"):
+        st.caption(f"Plan obtenu par `{plan['mode']}` : la requête a été exécutée.")
+    else:
+        st.warning(
+            f"Plan estimé, requête non exécutée (`{plan['mode']}`)"
+            + (f" : {plan['repli']}" if plan.get("repli") else "")
+        )
+    if plan.get("json"):
+        afficher(plan_html(plan["json"]))
+    with st.expander("Requête analysée (SQL)"):
+        st.code(res["sql"], language="sql")
 
 
 # ---------------------------------------------------------------- E3
@@ -387,142 +379,165 @@ def charger_exemple() -> None:
 
 
 def ecran_e3(db: str) -> None:
-    st.title("Estimation avant exécution")
-    st.caption(
-        "Requête non exécutée : plan obtenu par `EXPLAIN` sans `ANALYZE`. "
-        "Estimation valable pour la machine d'entraînement."
-    )
-    exemples = _exemples()
-    st.selectbox(
-        "Exemple (charge TPC-H ou jeu de test), ou saisie libre",
-        [SAISIE_LIBRE] + [e["label"] for e in exemples],
-        key="e3_exemple",
-        on_change=charger_exemple,
-    )
-    sql = st.text_area("Requête SELECT", height=220, key="e3_sql",
-                       placeholder="SELECT … (une seule instruction SELECT)")  # fmt: skip
-    if "e3_db" not in st.session_state:
-        st.session_state["e3_db"] = db
-    base = st.selectbox("Base", BASES, key="e3_db")
-    if st.button("Estimer", type="primary"):
-        if not sql.strip():
-            st.warning("Saisir une requête SELECT.")
-            return
-        with st.spinner("EXPLAIN puis estimation par M3…"):
-            st.session_state["e3_res"] = appel(client().estimate, sql, base)
-    res = st.session_state.get("e3_res")
-    if res:
-        afficher_estimation(res)
-
-
-def afficher_estimation(res: dict) -> None:
-    fiable = res["fiable"]
-    badge = ":green-background[Estimation fiable]" if fiable else (
-        f":orange-background[{NON_FIABLE}]")  # fmt: skip
-    st.markdown(f"#### Fiabilité : **{badge}**")
-    if not fiable:
-        st.warning(f"**{NON_FIABLE}** : {motif_non_fiable(res.get('avertissement'))}")
-    cause = res["cause_estimee"]
-    a, b = st.columns(2)
-    a.markdown(carte_m3_html(res), unsafe_allow_html=True)
-    b.markdown(
-        '<div class="ag-carte">'
-        + jauge_html(cause.get("confiance"), f"Confiance de {cause.get('modele', 'M1-est')}")
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-    alerte = res.get("alerte_lente")
-    if alerte:
-        st.error(
-            f"**{alerte['message']}** · cause probable ({alerte.get('modele', 'M1-est')}, "
-            f"{SANS_EXECUTION}) : {cause_fr(alerte['cause_probable'])} "
-            f"(confiance {pct(alerte['confiance'])})"
+    st.title("Estimation avant exécution", anchor=False)
+    saisie, resultat = st.columns([1, 1], gap="large")
+    with saisie:
+        retenir("e3_exemple", SAISIE_LIBRE)
+        st.selectbox(
+            "Partir d'un exemple",
+            [SAISIE_LIBRE] + [e["label"] for e in _exemples()],
+            key="e3_exemple",
+            on_change=charger_exemple,
         )
-    elif not fiable:
+        retenir("e3_sql", "")
+        sql = st.text_area("Requête SELECT", height=330, key="e3_sql",
+                           placeholder="SELECT … (une seule instruction)")  # fmt: skip
+        base_col, bouton_col = st.columns([2, 1], vertical_alignment="bottom")
+        retenir("e3_db", db)
+        base = base_col.selectbox("Base", BASES, key="e3_db")
+        estimer = bouton_col.button("Estimer", type="primary", use_container_width=True)
+        st.caption(
+            "Requête non exécutée : M3 lit le plan de `EXPLAIN`. Les temps valent pour la "
+            "machine d'entraînement."
+        )
+    with resultat:
+        if estimer and not sql.strip():
+            st.warning("Saisir une requête SELECT, ou partir d'un exemple.")
+        elif estimer:
+            with st.spinner("Estimation en cours…"):
+                res, erreur = analyser(client().estimate, sql, base)
+            st.session_state["e3_res"] = (res, sql, base) if res else None
+            if erreur:
+                st.error(erreur)
+                return
+        garde = st.session_state.get("e3_res")
+        if garde:
+            afficher_estimation(*garde, a_jour=(garde[1:] == (sql, base)))
+        else:
+            afficher(
+                vide_html(
+                    "Aucune estimation pour l'instant",
+                    "L'agent prévoit le temps d'une requête avant de la lancer, et signale les "
+                    "requêtes qui risquent d'être lentes.",
+                    "Écrire une requête SELECT ou choisir un exemple, puis cliquer sur "
+                    "« Estimer ».",
+                )
+            )
+
+
+def afficher_estimation(res: dict, sql: str, base: str, a_jour: bool) -> None:
+    if not a_jour:
+        st.info("La requête ou la base a changé : cliquer sur « Estimer » pour mettre à jour.")
+    fiable, alerte, cause = res["fiable"], res.get("alerte_lente"), res["cause_estimee"]
+    afficher(carte_m3_html(res))
+    if not fiable:
         # Jamais de message rassurant sur une estimation non fiable (Q17 : estimée sous le
         # seuil, mesurée à 16,6 s) : la borne haute ne permet pas de conclure.
-        st.warning(f"**{ALERTE_NON_EVALUABLE}**")
-    else:
-        st.success(f"Pas d'alerte de lenteur : borne haute ≤ {fr(res['slow_ms'] / 1000)} s.")
-    st.markdown(
-        f"**{SANS_EXECUTION.capitalize()}** ({cause['modele']}) : "
-        + etiquette(cause["cause"], cause["confiance"])
-    )
+        suite = "" if alerte else f"\n\n{ALERTE_NON_EVALUABLE}"
+        st.warning(f"**{NON_FIABLE}** : {motif_non_fiable(res.get('avertissement'))}{suite}")
+    if alerte:
+        message = alerte["message"]
+        st.error(
+            f"**{message[:1].upper()}{message[1:]}** · cause probable "
+            f"({alerte.get('modele', 'M1-est')}) : {cause_fr(alerte['cause_probable'])} "
+            f"(confiance {insecable(pct(alerte['confiance']))})"
+        )
+    elif fiable:
+        seuil = fr(res["slow_ms"] / 1000)
+        st.success(
+            insecable(f"Pas d'alerte de lenteur : même la borne haute reste sous {seuil} s.")
+        )
+    st.subheader(f"Cause estimée sans exécution : {cause_fr(cause['cause'])}", anchor=False)
+    afficher(jauge_html(cause.get("confiance"), f"Confiance de {cause.get('modele', 'M1-est')}"))
     rp = res["resume_plan"]
     noeud = rp.get("noeud_le_plus_couteux") or {}
     rel = f" sur {noeud['relation']}" if noeud.get("relation") else ""
-    st.markdown(
-        f"**Plan estimé** (`{rp['mode']}`) : coût total {nombre(rp.get('cout_total'))} · "
-        f"lignes estimées {nombre(rp.get('lignes_estimees'))} · nœud le plus coûteux "
-        f"{md(noeud.get('type', '—') + rel)} (coût propre {nombre(noeud.get('cout_propre'))})"
+    st.subheader("Plan estimé", anchor=False)
+    afficher(
+        faits_html(
+            [
+                ("Coût total", nombre(rp.get("cout_total"))),
+                ("Lignes en sortie", nombre(rp.get("lignes_estimees"))),
+                ("Nœud le plus coûteux", f"{noeud.get('type', '—')}{rel}"),
+                ("Coût de ce nœud", nombre(noeud.get("cout_propre"))),
+            ]
+        )
     )
-    with st.expander("Limites de l'estimation"):
-        for lim in res.get("limites", []):
-            st.markdown(f"- {md(lim)}")
+    with st.expander(f"Requête estimée (SQL, base {base})"):
+        st.code(sql, language="sql")
+    if res.get("limites"):
+        with st.expander("Limites de l'estimation"):
+            st.markdown("\n".join(f"- {md(insecable(x))}" for x in res["limites"]))
 
 
 # ---------------------------------------------------------------- page Modèles
 
 
 def page_modeles() -> None:
-    st.title("Modèles")
+    st.title("Modèles", anchor=False)
     lignes, absents = metriques_modeles()
-    for f in absents:
-        st.warning(f"results/{f} absent")
-    cartes = objectifs_l1(lignes)
-    if cartes:
-        st.subheader("Objectifs de L1 (6 gabarits mis de côté)")
-        for debut in range(0, len(cartes), 3):
-            for col, c in zip(st.columns(3), cartes[debut : debut + 3], strict=False):
-                with col.container(border=True):
-                    verdict = (":green-background[**✔ Atteint**]" if c["atteint"]
-                               else ":red-background[**✘ Manqué**]")  # fmt: skip
-                    st.markdown(f"**{c['modele']}** · {c['indicateur']}")
-                    st.metric(f"Objectif : {c['objectif']}", c["valeur"])
-                    st.markdown(verdict)
+    if lignes:
+        st.markdown(bilan_objectifs(lignes))
+        afficher(modeles_html(lignes))
+        st.caption(
+            "Mesuré sur les 6 gabarits de requêtes mis de côté, jamais vus à l'entraînement. "
+            "« Entraînement / test » : nombre d'exemples."
+        )
+    if absents:
+        afficher(
+            vide_html(
+                "Métriques incomplètes",
+                f"Fichiers introuvables dans le dossier results : {', '.join(absents)}.",
+                "Réentraîner les modèles concernés ou restaurer ces fichiers, puis recharger "
+                "la page.",
+            )
+        )
     m = matrice_confusion()
+    st.subheader("Matrice de confusion de M1", anchor=False)
     if m is None:
-        st.warning("results/m1_confusion.csv absent")
-    else:
-        st.subheader("Matrice de confusion de M1 (gabarits mis de côté)")
-        st.caption(
-            "Lignes : cause réelle ; colonnes : cause prédite. Chaque cellule donne l'effectif ; "
-            "la teinte, plus soutenue quand la part de la ligne est forte, double cet "
-            "effectif ; la diagonale "
-            "(bonnes réponses) est en gras. Source : results/m1_confusion.csv."
+        afficher(
+            vide_html(
+                "Matrice indisponible",
+                "Le fichier results/m1_confusion.csv est introuvable ou vide.",
+                "Réentraîner M1 ou restaurer ce fichier, puis recharger la page.",
+            )
         )
-        st.dataframe(style_matrice(m, THEME), use_container_width=True)
-    with st.expander("Tableau détaillé des métriques", expanded=False):
-        if lignes:
-            st.dataframe(pd.DataFrame(lignes), hide_index=True, use_container_width=True)
-        st.caption(
-            "Valeurs lues dans results/m*_metrics.json (GroupKFold par gabarit, graine 42) ; "
-            "date = dernière modification du fichier."
-        )
+        return
+    afficher(matrice_html(m, THEME))
+    st.caption(
+        "Lignes : cause réelle. Colonnes : cause prédite. La diagonale, en gras, compte les "
+        "bonnes réponses ; la teinte suit la part de la ligne."
+    )
 
 
 # ---------------------------------------------------------------- navigation
 
 
 def main() -> None:
-    st.set_page_config(page_title="Agent d'optimisation PostgreSQL", layout="wide")
-    st.markdown(css(THEME), unsafe_allow_html=True)
+    st.set_page_config(page_title="Agent PostgreSQL", layout="wide")
+    afficher(css(THEME))
     with st.sidebar:
-        st.markdown(marque(56), unsafe_allow_html=True)
-        page = st.radio("Écran", PAGES, key="page", on_change=fermer_e2)
-        db = st.selectbox("Base", BASES, key="db", on_change=fermer_e2)
-        st.caption(f"API : {client().base_url}")
-    # E3 porte sur sa propre base (liste « Base » de l'écran) : l'en-tête affiche celle-là.
-    entete(st.session_state.get("e3_db", db) if page == PAGES[1] else db)
-    if page == PAGES[0]:
-        if "e2" in st.session_state:
-            ecran_e2(db, st.session_state["e2"])
-        else:
-            ecran_e1(db)
-    elif page == PAGES[1]:
+        logo = st.empty()
+        page = st.radio("Écran", PAGES, key="page", on_change=fermer_e2,
+                        label_visibility="collapsed")  # fmt: skip
+        if page == PAGES[0]:  # E3 a sa propre liste « Base » ; « Modèles » ne dépend pas d'une base
+            retenir("db", BASES[0])
+            st.selectbox("Base", BASES, key="db", on_change=fermer_e2)
+    db = st.session_state.get("db", st.session_state.get("_memo_db", BASES[0]))
+    base_e3 = st.session_state.get("e3_db", st.session_state.get("_memo_e3_db", db))
+    bases = {PAGES[0]: db, PAGES[1]: base_e3, PAGES[2]: None}
+    ok, detail = sante()
+    _ETAT.clear()
+    _ETAT.update(db=bases[page], ok=ok, detail=detail, logo=logo, barre=st.empty())
+    dessiner_etat()
+    if page == PAGES[1]:
         ecran_e3(db)
-    else:
+    elif page == PAGES[2]:
         page_modeles()
+    elif "e2" in st.session_state:
+        ecran_e2(db, st.session_state["e2"])
+    else:
+        ecran_e1(db)
 
 
 main()

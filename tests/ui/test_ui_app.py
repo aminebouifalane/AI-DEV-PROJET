@@ -17,21 +17,24 @@ from streamlit.testing.v1 import AppTest
 
 from src.ui.client import ApiError
 from src.ui.format import (
-    ETAPES_AGENT,
     HORS_DOMAINE_M2,
+    N_REQUETES,
+    NBSP,
     SAISIE_LIBRE,
     STATUT_PROPOSE,
     STATUT_REJETE,
+    bilan_objectifs,
+    date_fr,
     exemples_e3,
+    insecable,
     lignes_plan,
     matrice_confusion,
     metriques_modeles,
     motif_non_fiable,
-    objectifs_l1,
-    sql_extrait,
-    style_candidats,
-    style_matrice,
+    resume_e1,
+    style_e1,
     tableau_candidats,
+    tableau_e1,
 )
 from src.ui.visuels import NOMS_ETAPES
 
@@ -98,10 +101,11 @@ def estimation(fiable=True, haut_ms=3_246.0, alerte=False):
 class FakeClient:
     base_url = "http://api.test"
 
-    def __init__(self, reco=None, est=None, erreur=None, sante=True):
+    def __init__(self, reco=None, est=None, erreur=None, sante=True, slow=None):
         self.appels: list[tuple] = []
         self.reco, self.est, self.erreur = reco or recommend_q18(), est or estimation(), erreur
         self.sante = sante
+        self.slow = slow or SLOW
 
     def health(self):
         return self.sante
@@ -113,7 +117,7 @@ class FakeClient:
 
     def slow_queries(self, db, n=10, refresh=False):
         self._r("slow", db, n, refresh)
-        return SLOW | {"base": db}
+        return self.slow | {"base": db}
 
     def recommend(self, queryid, db):
         self._r("recommend", queryid, db)
@@ -147,82 +151,155 @@ def analyser(at: AppTest, queryid: int = Q18_ID) -> AppTest:
     return bouton(at, "Analyser").click().run()
 
 
+def bloc(at: AppTest, classe: str) -> str:
+    """Premier bloc HTML de l'interface qui porte cette classe CSS."""
+    return next(m.value for m in at.markdown if f'class="{classe}"' in m.value)
+
+
 def script_sql(at: AppTest) -> str:
     return next(c.value for c in at.code if c.value.startswith("CREATE INDEX"))
 
 
-def test_e1_tableau_causes_et_mention_sans_execution():
+def test_e1_tableau_causes_et_etat_unique():
     fake = FakeClient()
     at = lancer(fake)
     assert not at.exception
     assert at.title[0].value == "Requêtes lentes"
-    t = textes(at)
-    assert "Connecté à `tpch` – lecture seule (`readonly_user`)" in t
-    assert "cause estimée sans exécution" in t
+    assert "Connecté à" not in textes(at)  # la ligne d'état le dit déjà
     df = at.dataframe[0].value
-    causes = list(df["Cause estimée (M1-est)"])
     # tri par part du temps total décroissante : Q18 en premier, cause en texte clair
-    assert causes[0] == "jointure inadaptée (93 %)"
-    assert causes[1].startswith("non calculée : EXPLAIN impossible")
-    assert list(df["Part du temps"]) == [38.0, 1.0]
+    assert list(df["Requête"]) == ["q18", "99"]  # sans nom : le queryid
+    assert list(df["Cause estimée"]) == ["jointure inadaptée", "non calculée"]
+    assert list(df["Part du temps"]) == [38.0, 1.0]  # colonnes numériques, donc triables
     assert at.selectbox(key="e1_choix").value == Q18_ID  # sélection par défaut : la 1re
     assert bouton(at, "Analyser").disabled is False
-    assert fake.appels == [("slow", "tpch", 10, False)]
+    assert fake.appels == [("slow", "tpch", 50, False)]
 
 
-def test_e1_sql_tronque_sur_une_ligne():
+def test_e1_cartes():
     at = lancer(FakeClient())
-    requetes = list(at.dataframe[0].value["Requête"])
-    assert requetes[0] == "q18 · select c_name, count(*) from customer, orders"
-    assert requetes[1] == "SELECT * FROM nation WHERE n_name = $1"
-    assert all(len(r) <= 86 and chr(10) not in r for r in requetes)
+    cartes = resume_e1(SLOW["requetes"])
+    assert cartes == [
+        ("Requêtes suivies", "2", "dans pg_stat_statements"),
+        ("À examiner", "1", "cause estimée autre que « requête saine », 1 non calculée"),
+        ("Temps total", "3 min 00 s", "cumulé sur les requêtes suivies"),
+        ("Part de la plus lourde", f"38,0{NBSP}%", "q18"),
+    ]
+    html = bloc(at, "ag-cartes")
+    assert html.count('class="ag-carte"') == 4 and "Requêtes suivies" in html
 
 
-def test_entete_badge_lecture_seule_et_etat_api():
+def test_e1_cartes_requete_saine_et_liste_tronquee():
+    r = SLOW["requetes"][1]
+    reqs = [r | {"cause_estimee": "saine"}] * N_REQUETES
+    cartes = {lib: (val, note) for lib, val, note in resume_e1(reqs)}
+    assert cartes["À examiner"][0] == "0"
+    # au maximum de l'API, la carte ne prétend pas avoir tout compté
+    assert cartes["Requêtes suivies"] == ("50", "les 50 plus coûteuses")
+
+
+def test_e1_nombres_au_format_francais():
+    html = style_e1(tableau_e1(SLOW["requetes"][::-1])).to_html()
+    for attendu in (f"38,0{NBSP}%", f"36{NBSP}000,0", "180,0", f"93{NBSP}%", "—"):
+        assert f">{attendu}</td>" in html
+    assert "nan" not in html
+
+
+def test_e1_apercu_sql_de_la_requete_choisie():
     at = lancer(FakeClient())
-    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
+    assert at.code[0].value == SLOW["requetes"][1]["query"] and at.code[0].language == "sql"
+    at.selectbox(key="e1_choix").set_value(99).run()
+    assert at.code[0].value == SLOW["requetes"][0]["query"]
+    assert "Cause non calculée : EXPLAIN impossible" in textes(at)
+
+
+def test_e1_vide_dit_quoi_faire():
+    at = lancer(FakeClient(slow=SLOW | {"requetes": []}))
+    assert not at.exception and not at.dataframe
+    vide = bloc(at, "ag-vide")
+    assert "Aucune requête enregistrée sur tpch" in vide and "Rafraîchir" in vide
+    assert not re.search(r"\bT\d+\b", vide)
+
+
+def test_e1_api_en_erreur_dit_quoi_faire():
+    at = lancer(FakeClient(erreur=ApiError(503, "base injoignable")))
+    assert not at.exception and at.error[0].value == "base injoignable"
+    assert "Rafraîchir" in bloc(at, "ag-vide")
+    # API arrêtée : la ligne d'état porte déjà le message, pas de second encadré
+    at = lancer(FakeClient(erreur=ApiError(None, "API injoignable"), sante=False))
+    assert not at.error and "Rafraîchir" in bloc(at, "ag-vide")
+
+
+def test_aucune_reference_aux_taches_internes():
+    at = lancer(FakeClient())
+    ecrans = [textes(at)]
+    for page in ("Estimation", "Modèles"):
+        ecrans.append(textes(at.sidebar.radio(key="page").set_value(page).run()))
+    at.sidebar.radio(key="page").set_value("Requêtes lentes").run()
+    ecrans.append(textes(analyser(at)))
+    for ecran in ecrans:
+        visible = re.sub(r"<style>.*?</style>", "", ecran, flags=re.S)
+        assert not re.search(r"\bT\d+\b|PR #|\bL[1-4]\b", visible)
+    assert not any(re.search(r"\bT\d+\b", e["label"]) for e in exemples_e3())
+
+
+def test_date_et_nombres_lisibles():
+    assert re.fullmatch(r"\d\d/12/2026 à \d\d:28", date_fr("2026-12-12T20:28:53+00:00"))
+    assert date_fr(None) == "—" and date_fr("hier") == "hier"
+    assert insecable("672 597 lignes, 43,9 % : 2 min 05 s") == (
+        f"672{NBSP}597 lignes, 43,9{NBSP}%{NBSP}: 2{NBSP}min{NBSP}05{NBSP}s"
+    )
+
+
+def test_ligne_d_etat_lecture_seule_api_et_releve():
+    entete = bloc(lancer(FakeClient()), "ag-barre")
     assert "Lecture seule (readonly_user)" in entete and "API joignable" in entete
-    at = lancer(FakeClient(sante=False))
-    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
+    assert "Relevé du 04/12/2026 à " in entete and "2026-12-04T" not in entete
+    assert "analyse" not in entete.lower()  # aucune analyse lancée : pas d'état de l'agent
+    entete = bloc(lancer(FakeClient(sante=False)), "ag-barre")
     assert "API injoignable" in entete  # l'état est écrit, pas seulement coloré
 
 
-def test_sql_extrait_span_de_code():
-    assert sql_extrait("select  c_name,\n count(*)  from t") == "`select c_name, count(*) from t`"
-    assert sql_extrait("select `x` from t") == "`select 'x' from t`"  # ne ferme pas le span
-    assert sql_extrait("x" * 100) == "`" + "x" * 70 + "`"
+def test_champs_retrouves_au_retour_sur_un_ecran():
+    at = lancer(FakeClient())
+    at.sidebar.selectbox(key="db").select("tpch_sf01").run()
+    at.sidebar.radio(key="page").set_value("Estimation").run()
+    at.text_area(key="e3_sql").input("SELECT 1").run()
+    at.sidebar.radio(key="page").set_value("Requêtes lentes").run()
+    assert at.sidebar.selectbox(key="db").value == "tpch_sf01"
+    at.sidebar.radio(key="page").set_value("Estimation").run()
+    assert at.text_area(key="e3_sql").value == "SELECT 1"
 
 
 def test_e1_rafraichir_et_cache_de_l_interface():
     fake = FakeClient()
     at = lancer(fake)
     at.run()  # nouveau rendu : pas de nouvel appel
-    assert fake.appels == [("slow", "tpch", 10, False)]
+    assert fake.appels == [("slow", "tpch", 50, False)]
     bouton(at, "Rafraîchir").click().run()
-    assert fake.appels[-1] == ("slow", "tpch", 10, True)
+    assert fake.appels[-1] == ("slow", "tpch", 50, True)
 
 
 def test_parcours_34_e1_analyser_e2_script_retour():
     fake = FakeClient()
     at = analyser(lancer(fake))
     assert not at.exception
-    assert at.title[0].value == "Diagnostic et recommandation"
+    assert at.title[0].value == "Analyse de q18"
     assert ("recommend", Q18_ID, "tpch") in fake.appels
     t = textes(at)
-    assert "Cause prédite : :violet-background[jointure inadaptée (98 %)]" in t
-    assert "temps d'exécution mesuré" in t
+    assert "Cause prédite : jointure inadaptée" in t
     assert "nœud le plus coûteux" in t
-    # candidats : 3 rejetés + l'index proposé, script copiable, avertissement
-    df = at.dataframe[0].value
-    assert list(df["Statut"]).count(STATUT_PROPOSE) == 1
-    assert list(df["Statut"]).count(STATUT_REJETE) == 3
+    # candidats : l'index proposé en tête puis 3 rejetés, script copiable, avertissement
+    candidats = next(m.value for m in at.markdown if "Gain vérifié (HypoPG)" in m.value)
+    assert candidats.count('<tr class="propose">') == 1
+    assert candidats.count('<tr class="rejete">') == 3
+    assert candidats.index(STATUT_PROPOSE) < candidats.index(STATUT_REJETE.replace("<", "&lt;"))
     assert script_sql(at) == "CREATE INDEX ON lineitem (l_orderkey, l_quantity);"
-    assert list(df.columns)[0] == "Statut"  # statut écrit en toutes lettres, en tête
     assert "CREATE INDEX CONCURRENTLY" in t
     # E2 gardé en mémoire : un nouveau rendu ne relance pas l'agent
     at.run()
     assert sum(a[0] == "recommend" for a in fake.appels) == 1
-    bouton(at, "← Retour aux requêtes lentes").click().run()
+    bouton(at, "← Requêtes lentes").click().run()
     assert at.title[0].value == "Requêtes lentes"
 
 
@@ -233,7 +310,7 @@ def test_e2_cause_estimee_sans_execution_et_hors_domaine():
     assert "**Cause estimée sans exécution** (M1-est)" in t
     assert "délai dépassé : plan estimé sans exécution" in t
     assert "Hors domaine : plan avec sous-requête (SubPlan)" in t
-    assert "temps d'exécution mesuré" not in t
+    assert "requête non exécutée" in bloc(at, "ag-faits")
 
 
 def test_e2_cause_sans_index_recommandation_textuelle():
@@ -242,9 +319,9 @@ def test_e2_cause_sans_index_recommandation_textuelle():
     reco |= {"recommandation": None, "script": [], "candidats": None}
     at = analyser(lancer(FakeClient(reco=reco)))
     assert not at.exception
-    assert len(at.dataframe) == 0
+    assert "Un index ne corrige pas cette cause" in bloc(at, "ag-verdict")
     assert "ANALYZE" in at.info[-1].value
-    assert "Copier le script" not in textes(at)
+    assert not any(c.value.startswith("CREATE INDEX") for c in at.code)
 
 
 def test_e2_erreur_504_affichee():
@@ -270,10 +347,11 @@ def test_e3_estimation_non_fiable_affichee():
     assert fake.appels[-1] == ("estimate", "SELECT 1", "tpch_sf01")
     t = textes(at)
     carte = next(m.value for m in at.markdown if 'class="ag-carte ag-m3' in m.value)  # T21
-    assert "Temps prévu par M3" in carte and "environ 1,2 s" in carte
-    assert "447 ms à 3,2 s" in carte and "Estimation non fiable" in carte
+    assert "Temps prévu par M3" in carte and f"environ 1,2{NBSP}s" in carte
+    assert "Entre 447 ms et 3,2 s" in carte.replace(NBSP, " ")
+    assert "Estimation non fiable" in carte
     assert "Requête non exécutée" in t and "machine d'entraînement" in t
-    assert "**Cause estimée sans exécution** (M1-est)" in t
+    assert "Cause estimée sans exécution : index manquant" in t
 
 
 def test_e3_non_fiable_jamais_d_encadre_vert():
@@ -284,13 +362,13 @@ def test_e3_non_fiable_jamais_d_encadre_vert():
     assert not at.success
     assert "Pas d'alerte de lenteur" not in textes(at)
     avert = [w.value for w in at.warning]
-    assert "**Alerte de lenteur non évaluable : estimation non fiable.**" in avert
+    assert any("Alerte de lenteur non évaluable : estimation non fiable." in a for a in avert)
 
 
 def test_e3_message_non_fiable_simplifie():
     at = _e3(lancer(FakeClient(est=estimation(fiable=False))), "SELECT 1")
     message = next(w.value for w in at.warning if w.value.startswith("**Estimation non fiable**"))
-    assert message == (
+    assert message.split("\n\n")[0] == (
         "**Estimation non fiable** : Le plan contient une sous-requête (SubPlan), absente des "
         "plans d'entraînement de M3 (sous-estimation mesurée jusqu'à 34 fois)."
     )
@@ -300,7 +378,8 @@ def test_e3_message_non_fiable_simplifie():
 
 def test_e3_fiable_sans_alerte_encadre_vert():
     at = _e3(lancer(FakeClient(est=estimation(fiable=True))), "SELECT 1")
-    assert "Pas d'alerte de lenteur : borne haute ≤ 30 s." in at.success[0].value
+    assert "Pas d'alerte de lenteur" in at.success[0].value
+    assert f"sous 30{NBSP}s." in at.success[0].value
     assert "non évaluable" not in textes(at)
 
 
@@ -308,21 +387,33 @@ def test_e2_candidats_format_francais_et_hors_domaine_m2():
     reco = copy.deepcopy(T10_Q18["recommandation"])
     reco["verifies"][0] |= {"gain_predit_m2": None, "origine": "hors_domaine"}
     lignes = tableau_candidats(reco)
-    assert lignes[0]["Gain prédit M2 (%)"] == HORS_DOMAINE_M2
-    assert lignes[0]["Origine"] == "hors domaine de M2"
-    assert lignes[0]["Coût avant"] == "672 597"
-    assert lignes[1]["Gain prédit M2 (%)"] == "30,0"
-    assert lignes[1]["Gain vérifié HypoPG (%)"] == "0,0"
+    assert lignes[0]["Statut"] == STATUT_PROPOSE
+    assert lignes[0]["Gain vérifié (HypoPG)"] == f"43,9{NBSP}%"
+    assert lignes[0]["Coût avant"] == f"672{NBSP}597"
+    assert lignes[1]["Gain prédit (M2)"] == HORS_DOMAINE_M2
+    assert lignes[2]["Gain prédit (M2)"] == f"30,0{NBSP}%"
+    assert lignes[2]["Gain vérifié (HypoPG)"] == f"0,0{NBSP}%"
     assert all("None" not in str(v) for ligne in lignes for v in ligne.values())
-    assert tableau_candidats(T10_Q18["recommandation"])[0]["Gain prédit M2 (%)"] == "34,8"
 
 
 def test_e3_alerte_lente_avec_cause_probable():
     fake = FakeClient(est=estimation(haut_ms=45_000.0, alerte=True))
     at = _e3(lancer(fake), "SELECT 1")
     assert "Estimation non fiable" not in textes(at)
-    assert "risque de lenteur" in at.error[0].value
-    assert "index manquant (confiance 80 %)" in at.error[0].value
+    assert "Risque de lenteur" in at.error[0].value
+    assert f"index manquant (confiance 80{NBSP}%)" in at.error[0].value
+
+
+def test_e3_vide_puis_resultat_signale_comme_perime():
+    at = lancer(FakeClient())
+    at.sidebar.radio(key="page").set_value("Estimation").run()
+    assert "Aucune estimation pour l'instant" in bloc(at, "ag-vide")
+    bouton(at, "Estimer").click().run()
+    assert "Saisir une requête SELECT" in at.warning[0].value
+    at = _e3(at, "SELECT 1")
+    assert not at.info
+    at.text_area(key="e3_sql").input("SELECT 2").run()
+    assert "cliquer sur « Estimer » pour mettre à jour" in at.info[0].value
 
 
 def test_e3_requete_refusee_par_l_api():
@@ -338,10 +429,11 @@ def test_page_modeles_lit_les_metriques_versionnees():
     at = lancer(FakeClient())
     at.sidebar.radio(key="page").set_value("Modèles").run()
     assert not at.exception
-    df = next(d.value for d in at.dataframe if "Modèle" in d.value.columns)
     m1 = json.loads((ROOT / "results/m1_metrics.json").read_text("utf-8"))["objectif_L1"]
-    assert df.loc[df["Modèle"] == "M1", "Valeur"].iloc[0] == m1["m1"]
-    assert set(df["Modèle"]) == {"M1", "M1-est", "Règles (T4)", "M2", "M3"}
+    tableau = next(m.value for m in at.markdown if "Entraînement / test" in m.value)
+    assert f"<strong>{m1['m1']:.3f}</strong>".replace(".", ",") in tableau
+    modeles = {x["Modèle"] for x in metriques_modeles()[0]}
+    assert modeles == {"M1", "M1-est", "Règles (sans modèle)", "M2", "M3"}
 
 
 def test_metriques_fichiers_absents(tmp_path):
@@ -352,7 +444,7 @@ def test_metriques_fichiers_absents(tmp_path):
 def test_plan_noeud_le_plus_couteux_unique():
     lignes = lignes_plan(PLAN_Q18)
     assert sum(n["max"] for n in lignes) == 1
-    assert "réelles" in lignes[0]["details"]
+    assert lignes[0]["reelles"] is not None and lignes[0]["cout"] > 0
 
 
 @pytest.mark.parametrize("module", ["src.ui.client", "src.ui.format"])
@@ -364,64 +456,54 @@ def test_modules_ui_n_importent_pas_psycopg(module):
 # ---------------------------------------------------------------- T20 : finition de l'interface
 
 
-def test_e2_bandeau_onglets_et_etapes_de_l_agent():
+def test_e2_verdict_faits_onglets_et_etapes_de_l_agent():
     at = analyser(lancer(FakeClient()))
     assert not at.exception
-    metriques = {m.label: m.value for m in at.metric}
-    assert metriques["Cause prédite (M1) · confiance 98 %"] == "jointure inadaptée"
-    assert metriques["Gain HypoPG · index proposé"] == "43,9 %"
-    assert any(k.startswith("Temps mesuré (EXPLAIN ANALYZE)") for k in metriques)
-    assert [t.label for t in at.tabs] == ["Recommandation", "Diagnostic", "Plan"]
-    statut = at.status[0]
-    assert statut.label == "Analyse terminée"
-    assert len(ETAPES_AGENT) == 5
-    # T21 : chemin des 5 étapes, chacune avec son vrai résultat, affiché après la réponse
-    chemin = next(m.value for m in at.markdown if 'class="ag-chemin"' in m.value)
-    assert "Résultats de l'analyse, étape par étape" in chemin
-    assert chemin.count('class="ag-etape ag-on"') == 5
-    noms = re.findall(r'<span class="ag-num">(\d)</span>([^<]+)</div>', chemin)
-    assert noms == [(str(i), n) for i, n in enumerate(NOMS_ETAPES, 1)]  # 5 nœuds, dans l'ordre
-    nbsp = " "  # espace insécable avant « % » (T21)
-    assert f"jointure inadaptée (98{nbsp}%) · M1" in chemin and f"gain 43,9{nbsp}%" in chemin
+    assert f"−43,9{NBSP}%" in bloc(at, "ag-verdict")
+    faits = bloc(at, "ag-faits")
+    assert "<dt>Cause prédite (M1)</dt><dd>jointure inadaptée</dd>" in faits
+    assert f"<dt>Confiance</dt><dd>98{NBSP}%</dd>" in faits and "Temps mesuré" in faits
+    assert [t.label for t in at.tabs] == ["Recommandation", "Diagnostic", "Plan", "Journal"]
+    assert not any('ag-attente"' in m.value for m in at.markdown)  # retiré après la réponse
+    assert "J'ai relevé 2 requêtes" in bloc(at, "ag-journal")
+    # les 5 étapes, chacune avec son vrai résultat
+    etapes = bloc(at, "ag-etapes")
+    assert etapes.count('class="ag-etape ag-on"') == 5
+    noms = re.findall(r'class="ag-nom">(\d)\. ([^<]+)</div>', etapes)
+    assert noms == [(str(i), n) for i, n in enumerate(NOMS_ETAPES, 1)]  # dans l'ordre
+    assert f"jointure inadaptée (98{NBSP}%) · M1" in etapes and f"gain 43,9{NBSP}%" in etapes
+    assert "Dernière analyse : terminée à " in bloc(at, "ag-barre")
 
 
-def test_e2_bandeau_sans_execution_ni_proposition():
+def test_e2_verdict_sans_execution_ni_proposition():
     reco = recommend_q18(execute=False)
     reco["recommandation"]["proposes"] = []
+    reco["script"] = []
     at = analyser(lancer(FakeClient(reco=reco)))
-    metriques = {m.label: m.value for m in at.metric}
-    assert metriques["Temps mesuré · plan estimé seul"] == "non exécutée"
-    assert "Gain HypoPG · aucun index proposé" in metriques
-    assert any(k.startswith("Cause estimée sans exécution (M1-est)") for k in metriques)
+    verdict = bloc(at, "ag-verdict")
+    assert "Aucun index à créer" in verdict and "ag-rempli bon" not in verdict
+    faits = bloc(at, "ag-faits")
+    assert "Cause estimée sans exécution (M1-est)" in faits and "requête non exécutée" in faits
 
 
-def test_e2_erreur_statut_en_erreur():
+def test_e2_erreur_puis_relance():
     fake = FakeClient()
     at = lancer(fake)
     fake.erreur = ApiError(503, "service indisponible (503) : base injoignable")
     at = analyser(at)
-    assert at.status[0].label == "Analyse interrompue (erreur)"
-    assert not any('class="ag-chemin"' in m.value for m in at.markdown)  # T21
-    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
-    assert "Interrompu (erreur)" in entete  # T21 : état de l'agent dans la barre d'état
     assert "service indisponible (503)" in at.error[0].value
-
-
-def test_style_candidats_vert_et_gris_avec_statut_ecrit():
-    df = __import__("pandas").DataFrame(tableau_candidats(T10_Q18["recommandation"]))
-    ctx = style_candidats(df)._compute().ctx  # styles par cellule (ligne, colonne)
-    vertes = {r for (r, _), css in ctx.items() if ("background-color", "#DCEFD9") in css}
-    grises = {r for (r, _), css in ctx.items() if ("background-color", "#ECEFF3") in css}
-    assert vertes == {i for i, s in enumerate(df["Statut"]) if s == STATUT_PROPOSE}
-    assert grises == {i for i, s in enumerate(df["Statut"]) if s == STATUT_REJETE}
-    assert len(vertes) == 1 and len(grises) == 3  # le statut reste écrit dans la colonne
+    assert not any('class="ag-etapes"' in m.value for m in at.markdown)
+    assert "Dernière analyse : interrompue (erreur)" in bloc(at, "ag-barre")
+    fake.erreur = None
+    bouton(at, "Relancer l'analyse").click().run()
+    assert not at.error and "43,9" in bloc(at, "ag-verdict")
 
 
 def test_e3_exemples_de_la_charge_et_du_jeu_de_test():
     ex = exemples_e3()
     labels = [e["label"] for e in ex]
     assert "q17 · tpch_sf01 · charge TPC-H" in labels
-    assert "h01 · tpch · jeu de test T14, cas lent" in labels
+    assert "h01 · tpch · jeu de test, cas lent" in labels
     assert not any(e["label"].startswith("q18 · tpch · jeu") for e in ex)  # pas de doublon
     assert all(e["sql"].strip() and e["db"] in ("tpch", "tpch_sf01") for e in ex)
 
@@ -436,37 +518,36 @@ def test_e3_choisir_un_exemple_remplit_la_requete_et_la_base():
     assert at.selectbox(key="e3_db").value == "tpch_sf01"
     bouton(at, "Estimer").click().run()
     assert fake.appels[-1][0] == "estimate" and fake.appels[-1][2] == "tpch_sf01"
-    assert any("[Estimation non fiable]" in m.value for m in at.markdown)  # badge écrit
+    assert any(">Estimation non fiable<" in m.value for m in at.markdown)  # état écrit
 
 
 def test_e3_badge_fiable():
     at = _e3(lancer(FakeClient(est=estimation(fiable=True))), "SELECT 1")
-    assert any("[Estimation fiable]" in m.value for m in at.markdown)
+    assert any(">Estimation fiable<" in m.value for m in at.markdown)
 
 
-def test_page_modeles_cartes_atteint_manque_et_matrice():
+def test_page_modeles_atteint_manque_et_matrice():
     at = lancer(FakeClient())
     at.sidebar.radio(key="page").set_value("Modèles").run()
     assert not at.exception
-    cartes = objectifs_l1(metriques_modeles()[0])
+    vises = [x for x in metriques_modeles()[0] if x["Atteint"] in ("oui", "non")]
     t = textes(at)
-    # une carte par objectif chiffré de L1, verdict écrit en toutes lettres
-    assert t.count("✔ Atteint") == sum(c["atteint"] for c in cartes)
-    assert t.count("✘ Manqué") == sum(not c["atteint"] for c in cartes)
+    # une ligne par objectif chiffré, verdict écrit en toutes lettres
+    assert t.count("✓ Atteint") == sum(x["Atteint"] == "oui" for x in vises)
+    assert t.count("✕ Manqué") == sum(x["Atteint"] == "non" for x in vises)
     m2 = json.loads((ROOT / "results/m2_metrics.json").read_text("utf-8"))["objectif_L1"]
-    top1 = next(c for c in cartes if "top-1" in c["indicateur"])
-    assert top1["atteint"] is m2["atteint_top1"]
-    m = next(d.value for d in at.dataframe if "Bien classés" in d.value.columns)
-    assert m.loc["index manquant", "index manquant"] == 96
+    top1 = next(x for x in vises if "top-1" in x["Indicateur"])
+    assert (top1["Atteint"] == "oui") is m2["atteint_top1"]
+    assert top1["Objectif"] == "≥ 0,7"
+    assert bilan_objectifs(vises) in t and "Manqués : M2 (" in t  # nommés dès la 1re ligne
+    assert "ag-matrice" in t
 
 
 def test_matrice_confusion_lue_dans_le_csv():
     m = matrice_confusion()
     assert m.shape == (6, 7)
     assert m.loc["tri sur disque", "tri sur disque"] == 136
-    assert m.loc["index manquant", "Bien classés"] == "96 / 120 (80 %)"
-    html = style_matrice(m).to_html()
-    assert "#1F4E79" in html  # diagonale pleine (136 / 136) : bleu du diaporama
+    assert m.loc["index manquant", "Bien classés"] == "96 / 120 (80 %)".replace(" ", NBSP)
 
 
 def test_interface_sans_matplotlib():
@@ -476,10 +557,6 @@ def test_interface_sans_matplotlib():
         [
             "import sys; sys.modules['matplotlib'] = None",
             "from streamlit.testing.v1 import AppTest",
-            "from src.ui.format import matrice_confusion, style_matrice, style_candidats",
-            "import pandas as pd",
-            "style_matrice(matrice_confusion()).to_html()",
-            "style_candidats(pd.DataFrame({'Statut': ['Proposé']})).to_html()",
             f"at = AppTest.from_file({APP!r}, default_timeout=60).run()",
             "at.sidebar.radio(key='page').set_value('Modèles').run()",
             "assert not at.exception, at.exception",
@@ -495,8 +572,8 @@ def test_e3_en_tete_affiche_la_base_de_la_requete():
     at = lancer(FakeClient())
     at.sidebar.radio(key="page").set_value("Estimation").run()
     at.selectbox(key="e3_db").select("tpch_sf01").run()
-    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
-    assert "Base : tpch_sf01" in entete and at.sidebar.selectbox(key="db").value == "tpch"
+    assert ">tpch_sf01</strong>" in bloc(at, "ag-barre")
+    at.sidebar.radio(key="page").set_value("Modèles").run()
+    assert "Base" not in bloc(at, "ag-barre")  # cette page ne dépend d'aucune base
     at.sidebar.radio(key="page").set_value("Requêtes lentes").run()
-    entete = next(m.value for m in at.markdown if 'class="t20-entete"' in m.value)
-    assert "Base : tpch<" in entete or "Base : tpch</span>" in entete
+    assert ">tpch</strong>" in bloc(at, "ag-barre")

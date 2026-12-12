@@ -1,9 +1,8 @@
-# T21 : thème sombre (slate), un seul accent cyan. Le reste du style (cartes, coins de 12 px,
-# taille du corps à 18 px) est dans src/ui/visuels.py, fonction css().
+# Thème sombre (gris neutre), un seul accent cyan. Le reste du style est dans
+# src/ui/visuels.py, fonction css().
 #
-# Retour au thème clair de T20 (vidéoprojecteur pâle) : lancer avec UI_THEME=clair et
-# remplacer le bloc [theme] ci-dessous par ces valeurs (ou les passer en --theme.* , voir
-# docs/demo.md) :
+# Thème clair de secours (vidéoprojecteur pâle) : lancer avec UI_THEME=clair et remplacer le
+# bloc [theme] ci-dessous par ces valeurs (ou les passer en --theme.* , voir docs/demo.md) :
 #   base = "light"
 #   primaryColor = "#1F4E79"
 #   backgroundColor = "#F5F7FA"
@@ -12,10 +11,15 @@
 [theme]
 base = "dark"
 primaryColor = "#22D3EE"
-backgroundColor = "#070D1A"
-secondaryBackgroundColor = "#111A2E"
-textColor = "#F1F5F9"
+backgroundColor = "#0E1116"
+secondaryBackgroundColor = "#1C222B"
+textColor = "#E6EAF0"
 font = "sans serif"
+
+# Ni bouton Deploy ni menu de développement, dans les deux thèmes (la barre du haut, restée
+# vide, est retirée par css()).
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
